@@ -33,7 +33,7 @@ jobs:
       # 版を上げる PR では、下の Install hadolint が通ることを CI で確認する。
       # 上流は v2.15.0 でチェックサムの配布形式を変えており、形式が変わると版だけ上げても動かない。
       # renovate: datasource=github-releases depName=hadolint/hadolint
-      HADOLINT_VERSION: v2.15.1
+      HADOLINT_VERSION: v2.16.1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
