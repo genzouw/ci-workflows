@@ -34,7 +34,7 @@ jobs:
         # 絶対パス + full-commit-SHA が必要 (README「提供 composite action」参照)。
         # SHA は本リポジトリに action.yml を追加したコミットを指しており、
         # action.yml を変更する際は同じ PR 内でこの SHA も更新すること。
-        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@fc978905970571e73826f1bbea27500dbc3ba9fe # v1.5.103 予定 (マージ後にタグ付け)
+        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@1b3f0e9136f92b44fd7ec6f24446ae56e77b6a42 # v1.5.104 予定 (マージ後にタグ付け)
 
       - name: Run gitleaks
         run: |
