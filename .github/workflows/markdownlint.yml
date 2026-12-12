@@ -31,6 +31,7 @@ jobs:
   markdownlint:
     name: markdownlint-cli2
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # 既定では赤検知にしない。違反を片付けた呼び出し元は fail: true で赤検知に切り替える。
     # workflow_call 以外 (本リポジトリのセルフテスト) では inputs が空になり、
     # !inputs.fail は true になるため、従来どおり continue-on-error が効く。
