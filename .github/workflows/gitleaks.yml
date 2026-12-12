@@ -32,9 +32,10 @@ jobs:
         # 呼び出し元リポジトリが展開されるため、相対パス (./.github/actions/...)
         # では本リポジトリの composite action を解決できない。自リポジトリ参照でも
         # 絶対パス + full-commit-SHA が必要 (README「提供 composite action」参照)。
-        # SHA は本リポジトリに action.yml を追加したコミットを指しており、
-        # action.yml を変更する際は同じ PR 内でこの SHA も更新すること。
-        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@df75d26ef75a9eb3095f22503b95c3aa6f48a727 # v1.5.106 予定 (マージ後にタグ付け)
+        # この SHA は Renovate の更新対象から外している (理由は .github/renovate.json の
+        # packageRules を参照)。action.yml を変更する際は、同じ PR 内でこの SHA を
+        # 変更後の action.yml を含むコミットへ手動で更新すること。
+        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@df75d26ef75a9eb3095f22503b95c3aa6f48a727 # v1.5.106
 
       - name: Run gitleaks
         run: |

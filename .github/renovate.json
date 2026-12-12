@@ -111,6 +111,19 @@
         "github-actions"
       ],
       "groupName": "github-actions"
+    },
+    {
+      "description": [
+        "自リポジトリ (genzouw/ci-workflows) への参照は更新しない。",
+        "gitleaks.yml は自リポジトリの setup-gitleaks を SHA で参照している。これを最新タグへ上げる PR をマージすると、",
+        "auto-tag.yml が reusable workflow の変更としてタグを打ち、そのタグが次の更新 PR を生む。",
+        "配布物の変わらないリリースが続き、全呼び出し元へ中身の変わらない更新 PR が届くため止める。",
+        "参照は action.yml を変更する PR で手動更新する (gitleaks.yml のコメント参照)。.pinact.yaml も同じ参照を検査から外している。"
+      ],
+      "matchPackageNames": [
+        "genzouw/ci-workflows"
+      ],
+      "enabled": false
     }
   ]
 }
