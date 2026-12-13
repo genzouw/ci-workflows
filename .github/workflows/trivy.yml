@@ -70,6 +70,8 @@ jobs:
       # 成功扱いにしても、trivy が動かなかったことまで握りつぶさないため。
       # JSON と SARIF をワークスペースの外に置くのは、misconfig の JSON に指摘行のソースが
       # 生の値で入り、ワークスペースを走査する secret の検査が拾ってしまうため。
+      # SARIF への変換にも --exit-code 0 を付けるのは、呼び出し元の trivy.yaml の
+      # exit-code が convert にも効くため。
       - name: Run Trivy (misconfig)
         id: misconfig_scan
         run: |
@@ -81,7 +83,7 @@ jobs:
             --scanners misconfig \
             --exit-code 0 \
             .
-          trivy convert --format sarif --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
+          trivy convert --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
 
       - name: Run Trivy (secret)
         id: secret_scan
@@ -94,7 +96,7 @@ jobs:
             --scanners secret \
             --exit-code 0 \
             .
-          trivy convert --format sarif --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
+          trivy convert --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
 
       # 指摘が 0 件でも上げる。0 件の SARIF を上げると、修正済みのアラートが閉じる。
       # vuln・misconfig・secret はいずれもツール名が Trivy のため、category を分ける。
