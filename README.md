@@ -205,6 +205,8 @@ pinact は YAML を解析せず、1 行ずつ正規表現で `uses:` を読む�
 | 値やステップのアンカー（`uses: &a ...`） | 失敗 |
 
 `./` と `$/` で始まる参照、`docker://`、ref（`@`）の無い値は対象外である。
+検査するファイルは `.github/workflows` と `.github/actions` の YAML、およびリポジトリ直下から 3 階層下までの `action.yml` / `action.yaml` である。
+pinact の設定ファイルで `files` を絞っていても、この範囲は変わらない。
 判定は `tests/pinact.sh` で検証し、`pinact-test.yml` が CI で実行する。
 
 ### 閾値の設定

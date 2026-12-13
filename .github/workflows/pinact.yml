@@ -74,6 +74,10 @@ jobs:
           # -H: 起点がシンボリックリンクならリンク先を走査する。
           list="$(mktemp)"
           find -H "${targets[@]}" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 > "$list"
+          # pinact は設定ファイルが無いと、直下から 3 階層下までの action.yml / action.yaml も読む。
+          # 上で走査した 2 つのディレクトリは重複するため除く。
+          find -H . -maxdepth 4 -type f \( -name action.yml -o -name action.yaml \) \
+            -not -path './.github/workflows/*' -not -path './.github/actions/*' -print0 >> "$list"
           mapfile -d '' files < "$list"
           # yq はファイルを 1 つも渡さないと標準入力を読むため、先に抜ける。
           if [ "${#files[@]}" -eq 0 ]; then

@@ -25,19 +25,25 @@ fi
 total=0
 failed=0
 
-# check <名前> <期待する終了コード> <steps の下に書く YAML> [出力に含むべき文字列]
-check() {
-  local name="$1" expected="$2" body="$3" needle="${4:-}"
+# check_file <名前> <期待する終了コード> <ファイルのパス> <ファイルの全文> [出力に含むべき文字列]
+check_file() {
+  local name="$1" expected="$2" path="$3" content="$4" needle="${5:-}"
   local dir="${TMP}/case${total}" status=0 output
   total=$((total + 1))
-  mkdir -p "${dir}/.github/workflows"
-  printf 'name: t\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n%s\n' \
-    "${body}" >"${dir}/.github/workflows/t.yml"
+  # .github/workflows は呼び出し元に必ずあるため、対象がほかの場所でも作る。
+  mkdir -p "${dir}/.github/workflows" "$(dirname "${dir}/${path}")"
+  printf '%s\n' "${content}" >"${dir}/${path}"
   output="$(cd "${dir}" && bash "${TMP}/step.sh" 2>&1)" || status=$?
   if [ "${status}" -ne "${expected}" ] || [[ "${output}" != *"${needle}"* ]]; then
     failed=$((failed + 1))
     printf 'NG: %s (exit %s、期待 %s)\n%s\n' "${name}" "${status}" "${expected}" "${output}"
   fi
+}
+
+# check <名前> <期待する終了コード> <steps の下に書く YAML> [出力に含むべき文字列]
+check() {
+  local head=$'name: t\non: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n'
+  check_file "$1" "$2" .github/workflows/t.yml "${head}$3" "${4:-}"
 }
 
 LOC='.github/workflows/t.yml:'
@@ -63,6 +69,12 @@ check 'コメントと --- の後' 0 $'      # c\n      - uses: actions/checkout
 check 'ローカル参照と docker' 0 $'      - { uses: ./.github/actions/a }\n      - { uses: $/.github/actions/a }\n      - { uses: "docker://alpine:latest" }'
 check 'with の uses キー' 0 $'      - uses: actions/checkout@v4\n        with: { uses: a/b@v1 }'
 check 'run 内の文字列' 0 $'      - run: |\n          echo "{ uses: a/b@v1 }"'
+
+# .github の外の action.yml は、pinact の既定と同じく直下から 3 階層下まで読む
+COMPOSITE=$'runs:\n  using: composite\n  steps:\n    - { uses: actions/checkout@v4 }'
+check_file '直下の action.yml' 1 action.yml "${COMPOSITE}" 'action.yml:4:'
+check_file '3 階層下の action.yaml' 1 a/b/c/action.yaml "${COMPOSITE}" 'a/b/c/action.yaml:4:'
+check_file '4 階層下の action.yml' 0 a/b/c/d/action.yml "${COMPOSITE}"
 
 # 構文エラーは成功にしない
 check 'YAML の構文エラー' 1 '      - { uses: a/b@v1' 'YAML を解析できませんでした'
