@@ -56,6 +56,82 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reject `uses:` that pinact cannot read
+        # pinact は YAML を解析せず、1 行ずつ正規表現で `uses:` を読む。フロー形式の
+        # `- { uses: ... }` や、値を次の行に書く `uses: >-` は読み飛ばすため、後段の
+        # 検査が何も見ないまま成功する。外部参照は `uses: <値>` を 1 行で書くことを求める。
+        #
+        # `uses:` の値は yq で取り出し、値の行が pinact の読める形かを突き合わせる。
+        # 読むのはジョブ・ジョブのステップ (`parallel:` 内を含む)・composite action の
+        # ステップ。`./` と `$/` (同じリポジトリ)、`docker://`、ref (`@`) の無い値は対象外。
+        run: |
+          set -euo pipefail
+          targets=(.github/workflows)
+          if [ -d .github/actions ]; then
+            targets+=(.github/actions)
+          fi
+          # プロセス置換では find の失敗が set -e に伝わらないため、一時ファイルを経由する。
+          # -H: 起点がシンボリックリンクならリンク先を走査する。
+          list="$(mktemp)"
+          find -H "${targets[@]}" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 > "$list"
+          mapfile -d '' files < "$list"
+          # yq はファイルを 1 つも渡さないと標準入力を読むため、先に抜ける。
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "走査対象の YAML がありません。スキップします。"
+            exit 0
+          fi
+
+          # 「パス<TAB>行<TAB>値」を 1 参照 1 行で出す。
+          # yq の and / or は比較演算子と組み合わせると意図どおりに結合しないため、
+          # 比較ごとに括弧で囲む。
+          # shellcheck disable=SC2016 # $f / $p は yq の変数で、シェルには展開させない。
+          if ! refs="$(yq -N -r '
+            explode(.) | filename as $f
+            | .. | select(tag == "!!map") | select(has("uses"))
+            | path as $p
+            | select(
+                (($p | length) == 2 and ($p[0] == "jobs"))
+                or (($p | length) == 4 and ($p[0] == "jobs") and ($p[2] == "steps"))
+                or (($p | length) == 6 and ($p[0] == "jobs") and ($p[2] == "steps") and ($p[4] == "parallel"))
+                or (($p | length) == 3 and ($p[0] == "runs") and ($p[1] == "steps"))
+              )
+            | .uses
+            | $f + "\t" + (line | tostring) + "\t" + (tostring | sub("\n"; "\\n"))
+          ' "${files[@]}")"; then
+            echo "::error::YAML を解析できませんでした。上の yq のエラーを確認してください。"
+            exit 1
+          fi
+
+          # pinact の usesPattern (pkg/controller/run/parse_line.go) の行頭と同じ形。
+          head_pattern="^ *(- +)?[\"']?uses[\"']? *: +[\"']?"
+          tail_pattern="^[\"']?([[:space:]]|$)"
+          violations=""
+          while IFS=$'\t' read -r file number value; do
+            [ -n "${file}" ] || continue
+            case "${value}" in
+              ./* | '$/'* | docker://*) continue ;;
+              *@*) ;;
+              *) continue ;;
+            esac
+            source_line="$(sed -n "${number}p" "${file}")"
+            if [[ "${source_line}" =~ ${head_pattern} ]]; then
+              rest="${source_line#"${BASH_REMATCH[0]}"}"
+              if [[ "${rest}" == "${value}"* && "${rest#"${value}"}" =~ ${tail_pattern} ]]; then
+                continue
+              fi
+            fi
+            violations+="${file}:${number}: uses: ${value}"$'\n'
+          done <<< "${refs}"
+
+          if [ -n "${violations}" ]; then
+            echo "::error::pinact が読めない書き方の uses: があります (アノテーションと cooldown が検査されません):"
+            printf '%s' "${violations}"
+            echo ""
+            echo "修正方法: \`- uses: owner/repo@<40桁SHA> # v1.2.3\` のように、キーと値を 1 行で書く。"
+            exit 1
+          fi
+          echo "✅ 全ての外部参照が pinact の読める形で書かれています。"
+
       - name: Install pinact
         env:
           PINACT_VERSION: 5.0.0
