@@ -20,6 +20,7 @@ jobs:
   gitleaks:
     name: Scan for leaked secrets
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +37,7 @@ jobs:
         # packageRules を参照)。action.yml を変更した場合は、その PR のマージでタグが
         # 打たれた後、別の PR で SHA と版コメントをそのタグのものへ手動で更新すること
         # (PR ブランチのコミットは squash / rebase マージ後に main から辿れない)。
-        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@df75d26ef75a9eb3095f22503b95c3aa6f48a727 # v1.5.106
+        uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@9c02f28111eb045e7835a77e9c238bf556d420ef # v1.5.107
 
       - name: Run gitleaks
         run: |
