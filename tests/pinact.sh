@@ -70,6 +70,13 @@ check 'ローカル参照と docker' 0 $'      - { uses: ./.github/actions/a }\n
 check 'with の uses キー' 0 $'      - uses: actions/checkout@v4\n        with: { uses: a/b@v1 }'
 check 'run 内の文字列' 0 $'      - run: |\n          echo "{ uses: a/b@v1 }"'
 
+# ジョブのステップ以外で uses: を読む場所
+check_file 'reusable workflow の呼び出し' 1 .github/workflows/t.yml \
+  $'on: push\njobs:\n  t: { uses: o/r/.github/workflows/x.yml@v1 }' "${LOC}3:"
+check 'parallel 内のステップ' 1 $'      - parallel:\n          - { uses: actions/checkout@v4 }' "${LOC}8:"
+check_file '.github/actions の composite action' 1 .github/actions/a/action.yml \
+  $'runs:\n  using: composite\n  steps:\n    - { uses: actions/checkout@v4 }' '.github/actions/a/action.yml:4:'
+
 # .github の外の action.yml は、pinact の既定と同じく直下から 3 階層下まで読む
 COMPOSITE=$'runs:\n  using: composite\n  steps:\n    - { uses: actions/checkout@v4 }'
 check_file '直下の action.yml' 1 action.yml "${COMPOSITE}" 'action.yml:4:'
