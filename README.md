@@ -618,6 +618,8 @@ CLI は npm 経由で取得されるため SHA ピン留めができず、バー
 
 本リポジトリには TS/JS のソースが無く、取得から audit までがスキップされる。それでは版の更新 PR で取得に失敗しても CI が緑になるため、本リポジトリのセルフテストでだけ「Verify fallow CLI (self-test)」が既定の版を取得して `--version` を実行する。
 
+ただしこの確認は取得までで、`audit` や `report --from` の引数・終了コードの変化は検出できない。更新 PR は、TS/JS を持つ呼び出し元で試してからマージする。
+
 また、外部バイナリを取る既存 6 経路（`actionlint.yml` / `hadolint.yml` / `lychee.yml` / `pinact.yml` / `trivy.yml` / `.github/actions/setup-gitleaks/action.yml`）は `.sha256` を併せて取得して `sha256sum -c` で照合しているが、**npm レジストリ経由で取る fallow と `renovate-config-validator.yml` はこの照合を持たない**。npm レジストリ経由の取得にはリリースごとの公開チェックサムが無いためで、fallow は代わりに npm レジストリの整合性と fallow 自身のバイナリ署名検証（`fallow --version` が `verified: yes ... signed` を出す）に委ねている。任意コード実行の面は `npx --yes --ignore-scripts` で `postinstall` を実行しないことで抑えている（renovate 側は「`renovate-config-validator.yml`」節の「仕様」を参照）。
 
 ### 終了コードの扱い
