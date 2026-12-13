@@ -2,9 +2,10 @@ name: pinact
 
 # Action 参照の「形式」ではなく「中身」を検査する。
 #
-# actionlint.yml の "Reject non-SHA action references" は `uses:` が 40 桁 SHA で
-# あることしか見ない (ネットワーク不要の即時ゲート)。本ワークフローはそこを通った
-# あとに残る 2 つの穴を GitHub API 経由で塞ぐ。
+# actionlint.yml の "Reject non-SHA action references" は `uses:` の書式 (Action は
+# 40 桁 SHA、Docker イメージは sha256 ダイジェストでの固定) しか見ない (ネットワーク
+# 不要の即時ゲート)。本ワークフローはそこを通ったあとに Action の参照に残る 2 つの
+# 穴を GitHub API 経由で塞ぐ。
 #
 #   1. アノテーション詐称: `@<SHA> # v1.2.3` の SHA が、そのタグの指す SHA と
 #      一致しているか。コメントだけ信頼できる版に見せかけた差分は書式の検査では通る。
@@ -94,7 +95,11 @@ jobs:
             fi
           done
 
-          args=(run --check --verify)
+          # docker:// の参照は検査対象から外す。pinact はダイジェストで固定した形を
+          # "action can't be pinned" (exit 2) にするため、外さないと actionlint.yml が
+          # 求める書き方が通らない。ダイジェストの固定は actionlint.yml が検査する。
+          # 呼び出し元にも効くよう、.pinact.yaml ではなくここで指定する。
+          args=(run --check --verify --exclude '^docker://')
           if [ -n "$config_found" ]; then
             echo "設定ファイルを検出しました: ${config_found} (--min-age は渡しません)"
           else

@@ -220,8 +220,8 @@ bash tests/actionlint.sh
 
 ## `pinact.yml`（Action 参照の cooldown とアノテーション検証）
 
-`actionlint.yml` の「Reject non-SHA action references」は `uses:` が 40 桁 SHA であることしか見ない。
-SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
+`actionlint.yml` の「Reject non-SHA action references」は `uses:` の書式（Action は 40 桁 SHA、Docker イメージは `sha256` ダイジェストでの固定）しか見ない。
+SHA ピン留めを通過したあとに Action の参照に残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
 
 | 穴                 | 具体例                                                                | `pinact.yml` の検査                                            |
 | ------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -232,9 +232,12 @@ SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.ym
 
 |              | `actionlint.yml` の独自検査            | `pinact.yml`                                                       |
 | ------------ | -------------------------------------- | ------------------------------------------------------------------ |
-| 検査対象     | `uses:` の**書式**（40 桁 SHA か）     | pin の**中身**（タグとの一致・経過日数）                           |
+| 検査対象     | `uses:` の**書式**（SHA 等で固定か）   | pin の**中身**（タグとの一致・経過日数）                           |
 | ネットワーク | 不要                                   | GitHub API を使う（`GITHUB_TOKEN` はレート制限回避の読み取りのみ） |
 | 位置づけ     | API 制限や障害時も効き続ける即時ゲート | 書式ゲートを通ったものに対する追加検査                             |
+
+`docker://` の参照は `pinact.yml` の検査対象から外している（`--exclude '^docker://'`）。
+`pinact` はダイジェストで固定した `docker://` の参照を `action can't be pinned`（終了コード 2）にするためで、固定の有無は `actionlint.yml` だけが検査する。
 
 `pinact` は実行時に書式チェックも同時に行うが、それは副産物であり、本ワークフローを追加する目的は上表の 2 行である。
 
