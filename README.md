@@ -32,6 +32,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 `gitleaks.yml` (本リポジトリの reusable workflow) と、呼び出し側リポジトリが独自に持つ gitleaks 実行ワークフローの
 両方がこの action を経由することで、`run:` ブロック内に `GITLEAKS_VERSION` を二重管理する状態を解消する
 （`run:` 内の文字列は Renovate の既定では更新対象外だが、`uses:` の SHA ピンは対象になる）。
+ただし本リポジトリの `gitleaks.yml` の参照は Renovate の対象外で、手動で更新する（手順は [`gitleaks.yml`](.github/workflows/gitleaks.yml) のコメントを参照）。
 
 ```yaml
 - name: Setup gitleaks
@@ -42,7 +43,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 ```
 
 - バージョンを一時的に固定したい場合のみ `with: { version: '8.30.1' }` で上書きする。通常は指定しない
-- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。更新は Renovate (`github-actions` manager) が自動でPRを出す
+- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。呼び出し側の更新は Renovate (`github-actions` manager) が自動でPRを出す
 
 ## composite action（`.github/actions/**`）の検証範囲
 
