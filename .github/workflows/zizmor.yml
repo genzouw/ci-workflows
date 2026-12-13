@@ -40,13 +40,14 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
 
+      # --no-build は、wheel が使えない版で sdist のビルドスクリプトが実行されるのを防ぐ。
       # 取得の失敗を Run zizmor の continue-on-error で握りつぶさないよう、取得だけを先に行う。
       # ここが赤にならないと、Renovate の版の更新 PR が取得に失敗しても緑のままマージされる。
       - name: Install zizmor
-        run: uvx "zizmor@${ZIZMOR_VERSION}" --version
+        run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --version
 
       - name: Run zizmor 🌈
-        run: uvx "zizmor@${ZIZMOR_VERSION}" --format sarif . > results.sarif
+        run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --format sarif . > results.sarif
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
