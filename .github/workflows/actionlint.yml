@@ -136,7 +136,7 @@ jobs:
             printf '%s' "$violations"
             echo ""
             echo "修正方法: \`uses: owner/repo@<40桁SHA> # v1.2.3\` の形式に書き換える。"
-            echo "Docker イメージは \`uses: docker://<イメージ>@sha256:<64桁> # <タグ>\` の形式でダイジェストを指定する。"
+            echo "Docker イメージは \`uses: docker://<イメージ>:<タグ>@sha256:<64桁>\` の形式でダイジェストを指定する。"
             exit 1
           fi
           echo "✅ 全ての外部 Action 参照がコミット SHA でピン留めされています。"
