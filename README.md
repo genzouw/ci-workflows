@@ -660,7 +660,7 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | バージョン         | 既定値は workflow の job の `env` にある `RENOVATE_DEFAULT_VERSION`（`inputs.version` で上書き可）。SHA ピンできない npm 経由の取得のため、この既定値が単一の信頼できる情報源 |
 | 判定               | `--strict`。非推奨オプションなどの警告も失敗にする                                                                                                                   |
-| Node.js            | 24 を `actions/setup-node` で入れる（renovate 44 系の engines が `^24.11.0`）                                                                                        |
+| Node.js            | 24 を `actions/setup-node` で入れる（検証対象の renovate の engines に合わせる）                                                                                     |
 | install スクリプト | `--ignore-scripts` で実行しない。ただし RE2 で正規表現（`matchStrings` など）を検証するため、`re2` だけ `npm rebuild` で有効化する。RE2 を読み込めなければ失敗にする |
 
 - バージョンの更新は Renovate が行う（`RENOVATE_DEFAULT_VERSION` の直前の `# renovate: datasource=npm depName=renovate` の注釈を `.github/renovate.json` の `customManagers` が拾う。`minimumReleaseAge` もこの PR に効く）。バージョンは workflow の `RENOVATE_DEFAULT_VERSION` にだけ書く（README には数値を書かない）

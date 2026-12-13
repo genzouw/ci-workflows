@@ -76,7 +76,7 @@ jobs:
           # 検出したファイルは validate ステップへ空白区切りで渡す (パスに空白は含まれない)。
           echo "files=${files[*]:-}" >> "$GITHUB_OUTPUT"
 
-      # renovate 44 系は engines が node ^24.11.0。runner の既定 Node に依存すると
+      # renovate は engines で node の版を指定する。runner の既定 Node に依存すると
       # イメージ更新で突然動かなくなるため、明示的に入れる。
       - name: Set up Node.js
         if: steps.detect.outputs.found == 'true'

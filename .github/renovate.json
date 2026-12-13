@@ -88,7 +88,7 @@
     },
     {
       "description": [
-        "renovate-config-validator.yml の Node.js は、検証対象の renovate の engines (44 系は node ^24.11.0) に合わせている。",
+        "renovate-config-validator.yml の Node.js は、検証対象の renovate の engines に合わせている。",
         "engines が次の major を含む renovate へ上げるまで、node の major 更新を止める。"
       ],
       "matchManagers": [
