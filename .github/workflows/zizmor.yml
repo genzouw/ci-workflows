@@ -24,6 +24,11 @@ jobs:
     name: zizmor
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # 版を固定する。このジョブは検出を合否にするため、実行時の最新版を使うと、
+      # 監査の追加だけで呼び出し元の CI が落ちる。SARIF の生成と判定で同じ版を使う。
+      # renovate: datasource=pypi depName=zizmor
+      ZIZMOR_VERSION: 1.33.1
     permissions:
       security-events: write
       contents: read
@@ -40,7 +45,7 @@ jobs:
       # SARIF 出力では検出があっても終了コードが 0 になるため、合否は下の
       # 「Fail on zizmor findings」で判定する。ここは報告用の SARIF を作るだけ。
       - name: Run zizmor 🌈
-        run: uvx zizmor --format sarif . > results.sarif
+        run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --format sarif . > results.sarif
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true
@@ -56,7 +61,7 @@ jobs:
       # workflow_call 以外 (本リポジトリのセルフテスト) では inputs が空になり、実行しない。
       - name: Fail on zizmor findings
         if: inputs.fail_on_severity != ''
-        run: uvx zizmor --format plain --min-severity "$FAIL_ON_SEVERITY" .
+        run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --format plain --min-severity "$FAIL_ON_SEVERITY" .
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FAIL_ON_SEVERITY: ${{ inputs.fail_on_severity }}

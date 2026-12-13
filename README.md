@@ -124,6 +124,8 @@ zizmor でリポジトリ全体のワークフローと composite action を監�
 
 zizmor は `--format sarif` で実行すると、検出があっても終了コードが 0 になる。そのため SARIF の生成だけではジョブは失敗しない。合否は、入力 `fail_on_severity` を渡したときだけ、SARIF のアップロード後に `zizmor --format plain --min-severity <値>` を実行して判定する。
 
+zizmor の版は `zizmor.yml` の `env` で固定し、SARIF の生成と判定で同じ版を使う。新しい版への更新は Renovate が PR を出す。
+
 ### 入力
 
 | 入力               | 既定 | 用途                                                                                                                               |
