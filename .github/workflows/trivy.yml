@@ -38,8 +38,8 @@ jobs:
           ARCH=Linux-64bit
           BASE_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}"
           TARBALL="trivy_${TRIVY_VERSION#v}_${ARCH}.tar.gz"
-          curl -sSfL -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl -sSfL -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl --proto '=https' --tlsv1.2 -sSfL -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
           grep "${TARBALL}" trivy_checksums.txt | sha256sum -c -
           tar -xzf "${TARBALL}" trivy
           sudo install -m 0755 trivy /usr/local/bin/trivy

@@ -65,8 +65,8 @@ jobs:
           set -euo pipefail
           TARBALL="pinact_linux_amd64.tar.gz"
           BASE_URL="https://github.com/suzuki-shunsuke/pinact/releases/download/v${PINACT_VERSION}"
-          curl -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl -fsSL -o /tmp/pinact_checksums.txt "${BASE_URL}/pinact_${PINACT_VERSION}_checksums.txt"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/pinact_checksums.txt "${BASE_URL}/pinact_${PINACT_VERSION}_checksums.txt"
           cd /tmp
           # checksums.txt には <asset>.sbom.json の行も含まれるため、行末アンカーで
           # 対象のタールボールだけを取り出す (部分一致だと sbom 行も拾って失敗する)。

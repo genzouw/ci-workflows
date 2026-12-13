@@ -99,8 +99,8 @@ jobs:
           TARGET="x86_64-unknown-linux-musl"
           TARBALL="lychee-${TARGET}.tar.gz"
           BASE_URL="https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}"
-          curl -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl -fsSL -o "/tmp/${TARBALL}.sha256" "${BASE_URL}/${TARBALL}.sha256"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}.sha256" "${BASE_URL}/${TARBALL}.sha256"
           cd /tmp && sha256sum -c "${TARBALL}.sha256"
           tar -xzf "/tmp/${TARBALL}" -C /tmp "lychee-${TARGET}/lychee"
           sudo install -m 0755 "/tmp/lychee-${TARGET}/lychee" /usr/local/bin/lychee
