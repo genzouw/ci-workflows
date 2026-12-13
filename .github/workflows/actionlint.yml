@@ -81,8 +81,10 @@ jobs:
           fi
           # プロセス置換で受けると find の失敗が set -e に伝わらず、走査対象が 0 件の
           # まま「違反なし」で成功するため、一時ファイルを経由する。
+          # -H: 起点がシンボリックリンクならリンク先を走査する。付けないと配下を 1 件も
+          # 走査せずに「違反なし」で成功する。
           list="$(mktemp)"
-          find "${targets[@]}" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | LC_ALL=C sort -z > "$list"
+          find -H "${targets[@]}" -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | LC_ALL=C sort -z > "$list"
           mapfile -d '' files < "$list"
           # yq はファイルを 1 つも渡さないと標準入力を読むため、先に抜ける。
           if [ "${#files[@]}" -eq 0 ]; then
@@ -148,9 +150,9 @@ jobs:
         # 文字列の形や、配列を複数行に書いた形を見逃す。
         run: |
           set -euo pipefail
-          # 一時ファイルを経由する理由と 0 件で抜ける理由は、上のステップと同じ。
+          # 一時ファイルを経由する理由・-H を付ける理由・0 件で抜ける理由は、上のステップと同じ。
           list="$(mktemp)"
-          find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | LC_ALL=C sort -z > "$list"
+          find -H .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | LC_ALL=C sort -z > "$list"
           mapfile -d '' files < "$list"
           if [ "${#files[@]}" -eq 0 ]; then
             echo "走査対象の YAML がありません。スキップします。"

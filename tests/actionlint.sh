@@ -233,6 +233,16 @@ EOF
 run_step "$prt_step"
 expect_abort "pull_request_target: YAML として読めないワークフローがあれば失敗する"
 
+# 起点のディレクトリがシンボリックリンクでも、リンク先を走査すること。
+new_fixture
+rmdir "$fixture/.github/workflows"
+put shared/ci.yml <<'EOF'
+on: pull_request_target
+EOF
+ln -s ../shared "$fixture/.github/workflows"
+run_step "$prt_step"
+expect "pull_request_target: .github/workflows がシンボリックリンク" 1 .github/workflows/ci.yml:1
+
 # --- Reject non-SHA action references in `uses:` --------------------------
 
 # uses: の書き方ごとに、SHA で固定されていない参照を検出すること。
@@ -370,6 +380,22 @@ runs:
 EOF
 run_step "$sha_step"
 expect "uses: 固定済みの参照・ローカル参照・run: やコメント中の文字列は検出しない" 0
+
+# 起点のディレクトリがシンボリックリンクでも、リンク先を走査すること。
+new_fixture
+put_steps .github/workflows/ci.yml <<'EOF'
+      - run: echo ok
+EOF
+put shared/setup/action.yml <<'EOF'
+name: setup
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+EOF
+ln -s ../shared "$fixture/.github/actions"
+run_step "$sha_step"
+expect "uses: .github/actions がシンボリックリンク" 1 .github/actions/setup/action.yml:5
 
 # 呼び出し元の多くは composite action を持たない。
 new_fixture
