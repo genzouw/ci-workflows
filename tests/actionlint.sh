@@ -262,6 +262,14 @@ expect "uses: フロー形式のステップ" 1 .github/workflows/ci.yml:6
 
 new_fixture
 put_steps .github/workflows/ci.yml <<'EOF'
+      - parallel:
+          - uses: actions/checkout@v4
+EOF
+run_step "$sha_step"
+expect "uses: parallel: グループ内のステップ" 1 .github/workflows/ci.yml:7
+
+new_fixture
+put_steps .github/workflows/ci.yml <<'EOF'
       - uses: >-
           actions/setup-node@v4
 EOF

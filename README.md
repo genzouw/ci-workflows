@@ -187,7 +187,7 @@ YAML として読めないファイルがあれば、違反なしとはせず jo
 
 ### `uses:` の判定
 
-`uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ、composite action のステップの 3 か所から読む。
+`uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ（`parallel:` グループ内を含む）、composite action のステップから読む。
 参照の種類ごとの条件は次のとおり。
 
 | 参照の種類                | 例                                                   | 条件                                                                                 |
