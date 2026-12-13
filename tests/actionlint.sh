@@ -356,6 +356,8 @@ jobs:
     steps:
       # uses: actions/checkout@v4 (コメント)
       - uses: actions/checkout@${sha} # v4
+        with:
+          uses: not-an-action@v1
       - { name: flow, uses: "actions/cache@${sha}" }
       - uses: >-
           actions/setup-node@${sha}
@@ -379,7 +381,7 @@ runs:
     - uses: actions/checkout@${sha}
 EOF
 run_step "$sha_step"
-expect "uses: 固定済みの参照・ローカル参照・run: やコメント中の文字列は検出しない" 0
+expect "uses: 固定済みの参照・ローカル参照・run: やコメント中の文字列・with: のキーは検出しない" 0
 
 # 起点のディレクトリがシンボリックリンクでも、リンク先を走査すること。
 new_fixture
