@@ -300,6 +300,7 @@ jobs:
 
 既定の `false` では、指摘があってもジョブは成功する。
 その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+ただし PR が新しい CRITICAL / HIGH の指摘を持ち込むと、ジョブが成功しても code scanning の結果チェックは失敗し得る（[GitHub の既定のしきい値](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests)の場合）。
 指摘の判定は Trivy の実行と別のステップで行うため、Trivy 自体の失敗は入力にかかわらずジョブを失敗させる。
 
 指摘を片付けたリポジトリは、スタブで入力を `true` にして赤検知に切り替える。
