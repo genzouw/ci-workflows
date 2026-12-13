@@ -20,17 +20,33 @@ jobs:
       security-events: write
       contents: read
       actions: read
+    env:
+      # 版を固定しないと、実行のたびに PyPI の最新を取り込み、公開直後の版が待機期間なしで
+      # 全呼び出し元の CI に入る (.github/renovate.json の minimumReleaseAge が効かない)。
+      # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+      # renovate: datasource=pypi depName=zizmor
+      ZIZMOR_VERSION: 1.33.1
+      # setup-uv は version を渡さないと実行時の最新を入れる。
+      # renovate: datasource=github-releases depName=astral-sh/uv
+      UV_VERSION: 0.13.12
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Install the latest version of uv
+      - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      # 取得の失敗を Run zizmor の continue-on-error で握りつぶさないよう、取得だけを先に行う。
+      # ここが赤にならないと、Renovate の版の更新 PR が取得に失敗しても緑のままマージされる。
+      - name: Install zizmor
+        run: uvx "zizmor@${ZIZMOR_VERSION}" --version
 
       - name: Run zizmor 🌈
-        run: uvx zizmor --format sarif . > results.sarif
+        run: uvx "zizmor@${ZIZMOR_VERSION}" --format sarif . > results.sarif
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         continue-on-error: true

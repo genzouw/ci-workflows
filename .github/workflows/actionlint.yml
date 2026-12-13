@@ -31,23 +31,49 @@ jobs:
 
       - name: Download actionlint
         id: actionlint
+        env:
+          # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+          # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
+          ACTIONLINT_VERSION: 1.7.12
         run: |
           set -euo pipefail
-          VERSION=1.7.12
-          TARBALL="actionlint_${VERSION}_linux_amd64.tar.gz"
-          curl -fsSL -o "/tmp/${TARBALL}" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/${TARBALL}"
-          curl -fsSL -o /tmp/checksums.txt "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_checksums.txt"
+          TARBALL="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "/tmp/${TARBALL}" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${TARBALL}"
+          curl -fsSL -o /tmp/checksums.txt "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
           cd /tmp && grep "${TARBALL}" checksums.txt | sha256sum -c -
           tar -xzf "/tmp/${TARBALL}" -C /tmp actionlint
+          /tmp/actionlint -version
           echo "executable=/tmp/actionlint" >> "$GITHUB_OUTPUT"
 
-      - name: Install dependencies (shellcheck, pyflakes)
+      # actionlint は `run:` の検査に PATH 上の shellcheck を使う。apt-get で入れると版が
+      # ランナーのイメージ次第になり、パッケージの取得に失敗するとジョブごと落ちる。
+      # shellcheck.yml と同じ公式リリースのバイナリを SHA256 検証つきで取得する。
+      # 版と SHA256 は shellcheck.yml の「Install shellcheck」の既定値と揃えること。
+      #
+      # pyflakes (`shell: python` の step の検査用) は入れない。actionlint は pyflakes が
+      # 無ければその検査だけを飛ばす。apt の pyflakes3 は取得に失敗してジョブを落としたことがあり、
+      # `shell: python` を使わない限り検査対象も無い。
+      - name: Install shellcheck
+        working-directory: ${{ runner.temp }}
+        env:
+          SHELLCHECK_VERSION: 0.11.0
+          SHELLCHECK_SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
         run: |
-          sudo apt-get update
-          sudo apt-get install -y shellcheck pyflakes3
-          if [ ! -e /usr/bin/pyflakes ]; then
-            sudo ln -s /usr/bin/pyflakes3 /usr/bin/pyflakes
-          fi
+          set -euo pipefail
+          tarball="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl --fail --silent --show-error --location \
+            --proto '=https' --tlsv1.2 \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 10 --max-time 120 \
+            -o "$tarball" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${tarball}"
+          echo "${SHELLCHECK_SHA256}  ${tarball}" | sha256sum -c -
+          mkdir -p shellcheck-bin
+          tar -xJf "$tarball" -C shellcheck-bin --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          rm -f "$tarball"
+          # ランナー同梱版より優先されるよう PATH の先頭に追加する。
+          echo "${RUNNER_TEMP}/shellcheck-bin" >>"$GITHUB_PATH"
+          "${RUNNER_TEMP}/shellcheck-bin/shellcheck" --version
 
       - name: Run actionlint
         run: |

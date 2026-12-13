@@ -29,7 +29,11 @@ jobs:
 
       - name: Install Trivy
         env:
-          TRIVY_VERSION: v0.70.0
+          # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+          # checks bundle は実行時に最新を取得するため、本体が古いと
+          # minimum_trivy_version を満たさない新しい検査が読み飛ばされる。
+          # renovate: datasource=github-releases depName=aquasecurity/trivy
+          TRIVY_VERSION: v0.77.0
         run: |
           ARCH=Linux-64bit
           BASE_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}"

@@ -91,6 +91,8 @@ jobs:
 
       - name: Install lychee
         env:
+          # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+          # renovate: datasource=github-releases depName=lycheeverse/lychee extractVersion=^lychee-v(?<version>.+)$
           LYCHEE_VERSION: 0.24.2
         run: |
           set -euo pipefail

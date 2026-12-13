@@ -13,7 +13,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: "renovate のバージョン。省略時はこのファイルの既定値 (RENOVATE_VERSION)。"
+        description: "renovate のバージョン。省略時はこのファイルの既定値 (RENOVATE_DEFAULT_VERSION)。"
         type: string
         required: false
         default: ""
@@ -30,6 +30,14 @@ jobs:
     name: renovate-config-validator (renovate.json syntax check)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # renovate は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が
+      # 再現性を保つ唯一の手段になる。この既定値が単一の信頼できる情報源 (SSoT)。
+      # 版は Renovate (.github/renovate.json の customManagers) が更新し、
+      # minimumReleaseAge (公開から 3 日) もそこで効く。
+      # inputs.version は job の env から参照できないため、上書きは step の env で行う。
+      # renovate: datasource=npm depName=renovate
+      RENOVATE_DEFAULT_VERSION: 44.97.4
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,13 +88,8 @@ jobs:
       - name: Validate Renovate config
         if: steps.detect.outputs.found == 'true'
         env:
-          # renovate は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が
-          # 再現性を保つ唯一の手段になる。この既定値が単一の信頼できる情報源 (SSoT)。
-          # env: の文字列なので Renovate の更新対象外で、更新は手動で行う。
-          # 手動更新のときは、公開から 3 日を越えたバージョンだけを選ぶ
-          # (.github/renovate.json の minimumReleaseAge と .pinact.yaml の min_age と
-          # 揃える。ここは機械的な検査が届かないので人の目だけが頼り)。
-          RENOVATE_VERSION: ${{ inputs.version || '44.97.4' }}
+          # 既定値は job の env の RENOVATE_DEFAULT_VERSION が持つ。
+          RENOVATE_VERSION: ${{ inputs.version || env.RENOVATE_DEFAULT_VERSION }}
           RENOVATE_CONFIG_FILES: ${{ steps.detect.outputs.files }}
         # reusable workflow は呼び出し元リポジトリで動くため、この repo の lockfile を参照できない。
         # バージョンは RENOVATE_VERSION で完全一致に固定しており、ad-hoc インストールは意図的。
