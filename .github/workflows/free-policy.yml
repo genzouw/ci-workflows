@@ -93,8 +93,7 @@ jobs:
           # 本ワークフロー自身も走査対象に含める。検出パターンの定義を含む
           # ファイルをパスで除外すると、呼び出し側リポジトリの同名スタブも
           # 除外されて盲点になるため、self-match は検出パターン側で回避する
-          # (`secret[s]` のように文字クラスへ分解する。actionlint.yml の
-          # `u[s]es` / `pull_request_targ[e]t` と同じ手法)。
+          # (`secret[s]` のように文字クラスへ分解する)。
           mapfile -t targets < <(
             git ls-files -- \
               '.github/*.yml' '.github/*.yaml' '.github/*.json' '.github/*.json5' \
