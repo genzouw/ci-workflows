@@ -53,7 +53,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 | `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）     |
 | `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                |
 | `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす   |
-| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査するが `continue-on-error: true` のためビルドは落とさない（SARIF 報告のみ） |
+| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査する。既定では SARIF の報告のみで、`fail_on_severity` を渡したときだけ検出でジョブを落とす（後述の `zizmor.yml` の節を参照） |
 | 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                  |
 
 `actionlint` 本体は composite action のスキーマを検証できない（`action.yml` を渡すと workflow スキーマとして解釈し `"jobs" section is missing` で失敗する）。そのため composite action の YAML スキーマ全体の検証は未カバーであり、上表のとおり `shell:` 必須の 1 点のみを個別に検証している。
@@ -117,6 +117,30 @@ jobs:
 
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
+
+## `zizmor.yml`（ワークフローのセキュリティ監査）
+
+zizmor でリポジトリ全体のワークフローと composite action を監査し、結果を SARIF として code scanning（Security タブ）へアップロードする。
+
+zizmor は `--format sarif` で実行すると、検出があっても終了コードが 0 になる。そのため SARIF の生成だけではジョブは失敗しない。合否は、入力 `fail_on_severity` を渡したときだけ、SARIF のアップロード後に `zizmor --format plain --min-severity <値>` を実行して判定する。
+
+### 入力
+
+| 入力               | 既定 | 用途                                                                                                                               |
+| ------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `fail_on_severity` | 空   | `informational` / `low` / `medium` / `high` のいずれか。この深刻度以上の検出があればジョブを失敗させる。空なら SARIF の報告のみ |
+
+既定を空にしているのは、入力を足す前から呼び出していたリポジトリに検出が残るものがあり、既定で落とすとそれらの push が一斉に失敗するためである。既定のままでは、必須チェック `zizmor` が緑でも「zizmor の検出が無い」ことは意味しない。検出は Security タブにだけ積まれ、PR の画面には出ない。
+
+検出を片付けたリポジトリは、スタブで値を渡して赤検知に切り替える。残す検出は、直すか、`.github/zizmor.yml` の `rules.<監査名>.ignore` に理由を添えて登録してから値を渡す。一覧にない値を渡すと zizmor が引数エラー（終了コード 2）で失敗し、判定を飛ばして成功にはならない。
+
+```yaml
+jobs:
+  zizmor:
+    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_severity: low
+```
 
 ## `dependency-review.yml`（新規依存のゲート）
 
@@ -432,7 +456,7 @@ bash tests/free-policy.sh
 - リポジトリオーナーへの新規 Secret 発行依頼
 - そのサービスが「無料枠」型かどうかの判定
 
-いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留め強制は `actionlint.yml` と `zizmor` が既にカバー**しているため、本ワークフローでは重複して実装していない。
+いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留め強制は `actionlint.yml` が既にカバー**しているため、本ワークフローでは重複して実装していない（`zizmor` もピン留めされていない参照を検出するが、`fail_on_severity` を渡さない呼び出しでは報告のみで、マージは止めない）。
 
 ### 段階導入と例外
 
