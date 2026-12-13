@@ -33,8 +33,9 @@ jobs:
         # では本リポジトリの composite action を解決できない。自リポジトリ参照でも
         # 絶対パス + full-commit-SHA が必要 (README「提供 composite action」参照)。
         # この SHA は Renovate の更新対象から外している (理由は .github/renovate.json の
-        # packageRules を参照)。action.yml を変更する際は、同じ PR 内でこの SHA を
-        # 変更後の action.yml を含むコミットへ手動で更新すること。
+        # packageRules を参照)。action.yml を変更した場合は、その PR のマージでタグが
+        # 打たれた後、別の PR で SHA と版コメントをそのタグのものへ手動で更新すること
+        # (PR ブランチのコミットは squash / rebase マージ後に main から辿れない)。
         uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@df75d26ef75a9eb3095f22503b95c3aa6f48a727 # v1.5.106
 
       - name: Run gitleaks
