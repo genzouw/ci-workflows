@@ -136,6 +136,12 @@ jobs:
           # 行内マーカーの判定 (drop_marked) は行全体を照合するため境界を
           # `(^|[^A-Z0-9])` と書くが、識別子の単位では同じ境界になる。
           provider_name_pattern="(^|_)${provider_pattern}"
+          # ハイフン区切りの名前 (Action の with: の入力名など) を `_` 区切りに読み替えて
+          # 照合するときのパターン。末尾の語 (KEY / TOKEN など) は、複数形の S と連番の数字を除いて
+          # 単語の終わりで合致させる。終わりを問わないと、ハイフンでつないだ語
+          # (tokenizer や keyword を含むキャッシュ名など) まで鍵名とみなす。
+          hyphen_key_pattern="${key_pattern}S?[0-9]*(_|$)"
+          hyphen_provider_pattern="${provider_name_pattern}S?[0-9]*(_|$)"
 
           # 課金可能な LLM / 検索 API のエンドポイント (検出 3 と、行内マーカーの判定で使う)。
           host_pattern='(api\.openai\.com|[a-z0-9-]+\.openai\.azure\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|aiplatform\.googleapis\.com|api\.deepseek\.com|api\.mistral\.ai|api\.cohere\.(ai|com)|api\.groq\.com|api\.perplexity\.ai|api\.x\.ai|api\.together\.(xyz|ai)|openrouter\.ai|api\.tavily\.com|api\.exa\.ai|serpapi\.com|api\.search\.brave\.com|api\.firecrawl\.dev|api\.replicate\.com|(api-inference|router)\.huggingface\.co)'
@@ -222,7 +228,8 @@ jobs:
           # (2 か所に書くと、片方だけ直したときに「マーカーでは通らないが enforce: false
           # なら通る」行が生まれる)。
           drop_marked() {
-            PROVIDER="(^|[^A-Z0-9])$provider_pattern" HOST="$host_pattern" TAGGED="${1:-}" FIXED="$fixed" awk '
+            PROVIDER="(^|[^A-Z0-9])$provider_pattern" HYPHEN="(^|[^A-Z0-9])${provider_pattern}S?[0-9]*([^A-Z0-9]|$)" \
+              HOST="$host_pattern" TAGGED="${1:-}" FIXED="$fixed" awk '
               BEGIN { fixed = ENVIRON["FIXED"] }
               { kind = "" }
               ENVIRON["TAGGED"] != "" {
@@ -230,8 +237,13 @@ jobs:
                 kind = substr($0, 1, tab - 1)
                 $0 = substr($0, tab + 1)
               }
-              { body = $0; sub(/^[^:]*:[0-9]+:/, "", body) }
-              kind == "dynamic" || toupper(body) ~ ENVIRON["PROVIDER"] || tolower(body) ~ ENVIRON["HOST"] {
+              {
+                body = $0
+                sub(/^[^:]*:[0-9]+:/, "", body)
+                joined = toupper(body)
+                gsub(/-/, "_", joined)
+              }
+              kind == "dynamic" || toupper(body) ~ ENVIRON["PROVIDER"] || joined ~ ENVIRON["HYPHEN"] || tolower(body) ~ ENVIRON["HOST"] {
                 print
                 print >> fixed
                 next
@@ -383,6 +395,8 @@ jobs:
           # 書いた鍵名が検出から外れる。行内マーカーの判定 (drop_marked) も大文字に
           # 揃えて照合しており、ここだけ区別すると、マーカーでは除外できない行が
           # 検出 2 に出ないまま通る。
+          # ハイフン区切りの名前も同じ理由で `_` 区切りと同じ名前として照合する
+          # (drop_marked もハイフンを読み替えて照合する)。
           cat > "$work/key-name.awk" <<'AWK'
           BEGIN {
             n = split(allowed, a, " ")
@@ -391,20 +405,41 @@ jobs:
           FNR == 1 { fname = FILENAME; sub(/^\.\//, "", fname) }
           {
             line = $0
-            while (match(line, /[A-Za-z0-9_]+/)) {
-              tok = toupper(substr(line, RSTART, RLENGTH))
+            while (match(line, /[A-Za-z0-9_-]+/)) {
+              word = toupper(substr(line, RSTART, RLENGTH))
               line = substr(line, RSTART + RLENGTH)
-              if ((tok ~ key || tok ~ provider) && !(tok in ok)) {
+              if (violates(word)) {
                 print fname ":" FNR ":" $0
                 break
               }
             }
+          }
+          # word (英数字・`_`・`-` の並び) が違反なら 1 を返す。
+          # まずハイフンで区切った識別子ごとに照合し、次にハイフンを `_` に読み替えた
+          # 名前全体を照合する。読み替えた名前だけを照合すると、allowed_secrets の名前の
+          # 前後にハイフンで語が付いた行 (シェルの既定値の展開など) が許可から外れる。
+          function violates(word,    n, i, part, matched, joined) {
+            n = split(word, part, "-")
+            for (i = 1; i <= n; i++) {
+              if (part[i] ~ key || part[i] ~ provider) {
+                if (!(part[i] in ok)) return 1
+                matched = 1
+              }
+            }
+            if (n < 2) return 0
+            joined = word
+            gsub(/-/, "_", joined)
+            if (joined in ok) return 0
+            # 許可した名前を含む語は、汎用の鍵名パターンでは違反にしない。
+            # プロバイダ名付きになる場合は、許可した名前を含んでいても違反にする。
+            return joined ~ hprovider || (!matched && joined ~ hkey)
           }
           AWK
 
           # パスに ./ を前置する理由は検出 1 と同じ。
           raw="$(
             awk -v allowed="$allowed_names" -v key="$key_pattern" -v provider="$provider_name_pattern" \
+              -v hkey="$hyphen_key_pattern" -v hprovider="$hyphen_provider_pattern" \
               -f "$work/key-name.awk" -- "${targets[@]/#/./}"
           )"
           hits="$(printf '%s\n' "$raw" | drop_marked | sed '/^$/d')"

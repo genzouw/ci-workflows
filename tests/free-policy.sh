@@ -214,6 +214,42 @@ jobs:
 EOF
 init_repo "$casing"
 
+# ハイフン区切りの名前を確かめるリポジトリ (検出 2 と行内マーカー)。
+#   6・7 行目: 検出 2 に出る (ハイフン区切りのプロバイダ名付きの鍵名・URL)
+#   8・9 行目: 同じ内容にマーカーを付けた行。除外されない
+#   10 行目: 検出 2 に出る (プロバイダ名を含まないハイフン区切りの鍵名)
+#   11 行目: マーカーで除外される (10 行目と同じ鍵名)
+#   12 行目: 出ない (ハイフンでつないだ語の途中に TOKEN を含むだけ)
+#   13 行目: マーカーで除外される (12 行目と同じ語を含む、許可していない secrets 参照)
+#   14 行目: allowed_secrets に指定すれば外れる (ハイフン区切りで書いた名前)
+#   15 行目: allowed_secrets に指定すれば外れる (許可した名前の直後にハイフンが続く)
+#   16 行目: 許可した名前を含んでいても、プロバイダ名付きになるので検出する
+#   17 行目: 検出 2 に出る (複数形)
+#   18 行目: 検出 2 に出る (連番の数字付き。マーカーを付けても除外されない)
+# 行番号は下の期待値と対応しているので、行を足すときは末尾に足す。
+hyphen="$tmp/hyphen"
+put "$hyphen" .github/workflows/ci.yml <<'EOF'
+jobs:
+  review:
+    steps:
+      - uses: some/action@0000000000000000000000000000000000000000 # v1
+        with:
+          openai-api-key: ${{ secrets.LLM_CRED }}
+          anthropic-base-url: http://localhost:11434/v1
+          openai-api-key: ${{ secrets.LLM_CRED }} # free-policy: allow ローカル LLM
+          anthropic-base-url: http://localhost:11434/v1 # free-policy: allow ローカル LLM
+          vendor-api-token: ${{ vars.vendor }}
+          vendor-api-token: ${{ vars.vendor }} # free-policy: allow 無料サービス
+          cache-name: hf-tokenizers
+          cache-name: hf-tokenizers-${{ secrets.OTHER }} # free-policy: allow キャッシュ名
+          reviewdog-github-api-token: ${{ github.token }}
+      - run: echo "${REVIEWDOG_GITHUB_API_TOKEN-unset}"
+      - run: echo "hf-reviewdog_github_api_token"
+      - run: echo "--openai-keys"
+      - run: echo "--openai-key2" # free-policy: allow 予備の鍵
+EOF
+init_repo "$hyphen"
+
 # 違反の無いリポジトリ。
 clean="$tmp/clean"
 put "$clean" .github/workflows/ci.yml <<'EOF'
@@ -481,6 +517,27 @@ host .github/workflows/ci.yml:11
   # 11 行目 (ホスト名) だけでも失敗するため、検出 2 の行が失敗の原因に挙がることを個別に確かめる。
   expect_output "大文字小文字: 小文字の Action の入力名を失敗の原因に挙げる" 1 '  .github/workflows/ci.yml:6:'
   expect_output "大文字小文字: 小文字のプロバイダ名付きの URL を失敗の原因に挙げる" 1 '  .github/workflows/ci.yml:13:'
+
+  # --- ハイフン区切りの名前 (検出 2・行内マーカー) ---
+  local hyphen_hits='
+key .github/workflows/ci.yml:6
+key .github/workflows/ci.yml:7
+key .github/workflows/ci.yml:8
+key .github/workflows/ci.yml:9
+key .github/workflows/ci.yml:10
+key .github/workflows/ci.yml:16
+key .github/workflows/ci.yml:17
+key .github/workflows/ci.yml:18
+'
+  run_scan "$hyphen" ALLOWED_SECRETS='LLM_CRED REVIEWDOG_GITHUB_API_TOKEN'
+  expect_hits "ハイフン区切り: _ 区切りと同じ名前として検出し、プロバイダ名付きの行はマーカーで除外しない" 1 "$hyphen_hits"
+  run_scan "$hyphen" ALLOWED_SECRETS='LLM_CRED REVIEWDOG_GITHUB_API_TOKEN' ENFORCE=false
+  expect_output "ハイフン区切り: マーカー付きのプロバイダ名の行は enforce: false でも失敗の原因に挙げる" 1 '  .github/workflows/ci.yml:8:'
+  run_scan "$hyphen" ALLOWED_SECRETS=LLM_CRED
+  expect_hits "ハイフン区切り: allowed_secrets に指定しなければ、GITHUB を含む名前も検出する" 1 "$hyphen_hits
+key .github/workflows/ci.yml:14
+key .github/workflows/ci.yml:15
+"
 
   # --- 違反なし・走査対象なし ---
   run_scan "$clean"
