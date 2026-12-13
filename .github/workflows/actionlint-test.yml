@@ -1,0 +1,59 @@
+name: actionlint-test
+
+# actionlint.yml の独自検査 (SHA ピン留めの強制と pull_request_target の禁止) を
+# フィクスチャで検証する (本リポジトリ専用)。
+#
+# actionlint.yml のセルフスキャンは本リポジトリの CI 定義しか走査せず、違反を検出する
+# 経路が一度も実行されない。判定を変えたときに、GitHub Actions が受け付ける書き方の
+# どれかを見逃すようになっても job は緑のままなので、tests/actionlint.sh で検証する。
+#
+# workflow_call は持たない。actionlint.yml に job を足すと呼び出し元リポジトリでも
+# 実行されてしまうが、テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/actionlint.yml"
+      - ".github/workflows/actionlint-test.yml"
+      - "tests/actionlint.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/actionlint.yml"
+      - ".github/workflows/actionlint-test.yml"
+      - "tests/actionlint.sh"
+  # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
+  # yq の挙動が変わると判定が壊れうる。actionlint.yml が違反を見逃したまま
+  # 「違反なし」で成功すると、全呼び出し元の検査が無言で効かなくなる。
+  # job は緑のままなので、paths だけだと次に対象ファイルを触るまで気づけない。
+  schedule:
+    # 毎週月曜 07:37 JST (= 日曜 22:37 UTC)。他の定期実行 (trivy / gitleaks / lychee) の後に置く。
+    # 毎時 0 分は GitHub 側の負荷で遅延・スキップされやすいため、分をずらしている。
+    - cron: "37 22 * * 0"
+  # 定期実行と同じ条件 (main・paths フィルタなし) で手動実行できるようにする。
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  actionlint-test:
+    name: actionlint-test (custom check fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint fixture tests
+        run: |
+          set -euo pipefail
+          # yq はランナー同梱のものを使う (run: の取り出しと、actionlint.yml 自身の判定に使用)。
+          yq --version
+          bash tests/actionlint.sh
