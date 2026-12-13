@@ -68,18 +68,20 @@ jobs:
       # SARIF (Security タブ用) と table (ログと成否判定用) に変換する。
       # スキャンの失敗と指摘の検出を別の step に分けるのは、指摘を continue-on-error で
       # 成功扱いにしても、trivy が動かなかったことまで握りつぶさないため。
+      # JSON と SARIF をワークスペースの外に置くのは、misconfig の JSON に指摘行のソースが
+      # 生の値で入り、ワークスペースを走査する secret の検査が拾ってしまうため。
       - name: Run Trivy (misconfig)
         id: misconfig_scan
         run: |
           set -eu
           trivy fs \
             --format json \
-            --output trivy-misconfig.json \
+            --output "${RUNNER_TEMP}/trivy-misconfig.json" \
             --severity CRITICAL,HIGH \
             --scanners misconfig \
             --exit-code 0 \
             .
-          trivy convert --format sarif --output trivy-misconfig.sarif trivy-misconfig.json
+          trivy convert --format sarif --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
 
       - name: Run Trivy (secret)
         id: secret_scan
@@ -87,12 +89,12 @@ jobs:
           set -eu
           trivy fs \
             --format json \
-            --output trivy-secret.json \
+            --output "${RUNNER_TEMP}/trivy-secret.json" \
             --severity CRITICAL,HIGH \
             --scanners secret \
             --exit-code 0 \
             .
-          trivy convert --format sarif --output trivy-secret.sarif trivy-secret.json
+          trivy convert --format sarif --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
 
       # 指摘が 0 件でも上げる。0 件の SARIF を上げると、修正済みのアラートが閉じる。
       # vuln・misconfig・secret はいずれもツール名が Trivy のため、category を分ける。
@@ -107,14 +109,14 @@ jobs:
         if: always() && steps.misconfig_scan.outcome == 'success'
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          sarif_file: 'trivy-misconfig.sarif'
+          sarif_file: ${{ runner.temp }}/trivy-misconfig.sarif
           category: trivy-misconfig
 
       - name: Upload secret SARIF to GitHub Security
         if: always() && steps.secret_scan.outcome == 'success'
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          sarif_file: 'trivy-secret.sarif'
+          sarif_file: ${{ runner.temp }}/trivy-secret.sarif
           category: trivy-secret
 
       # 既定では赤検知にしない。指摘を片付けた呼び出し元は fail_on_* を true にして切り替える。
@@ -124,13 +126,13 @@ jobs:
         id: misconfig
         if: always() && steps.misconfig_scan.outcome == 'success'
         continue-on-error: ${{ !inputs.fail_on_misconfig }}
-        run: trivy convert --format table --exit-code 1 trivy-misconfig.json
+        run: trivy convert --format table --exit-code 1 "${RUNNER_TEMP}/trivy-misconfig.json"
 
       - name: Check secret findings
         id: secret
         if: always() && steps.secret_scan.outcome == 'success'
         continue-on-error: ${{ !inputs.fail_on_secret }}
-        run: trivy convert --format table --exit-code 1 trivy-secret.json
+        run: trivy convert --format table --exit-code 1 "${RUNNER_TEMP}/trivy-secret.json"
 
       # continue-on-error で握りつぶした指摘を、ログを開かなくても見えるようにする。
       # 握りつぶした step の outcome は failure のまま残るので、それで判定する。
