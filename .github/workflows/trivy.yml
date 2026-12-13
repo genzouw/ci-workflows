@@ -72,6 +72,8 @@ jobs:
       # 生の値で入り、ワークスペースを走査する secret の検査が拾ってしまうため。
       # SARIF への変換にも --exit-code 0 を付けるのは、呼び出し元の trivy.yaml の
       # exit-code が convert にも効くため。
+      # 4 か所の convert すべてに --severity を付けるのは、省くと呼び出し元の trivy.yaml の
+      # severity が使われ、HIGH などの指摘が SARIF と成否判定から落ちるため。
       - name: Run Trivy (misconfig)
         id: misconfig_scan
         run: |
@@ -83,7 +85,7 @@ jobs:
             --scanners misconfig \
             --exit-code 0 \
             .
-          trivy convert --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
+          trivy convert --severity CRITICAL,HIGH --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
 
       - name: Run Trivy (secret)
         id: secret_scan
@@ -96,7 +98,7 @@ jobs:
             --scanners secret \
             --exit-code 0 \
             .
-          trivy convert --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
+          trivy convert --severity CRITICAL,HIGH --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
 
       # 指摘が 0 件でも上げる。0 件の SARIF を上げると、修正済みのアラートが閉じる。
       # vuln・misconfig・secret はいずれもツール名が Trivy のため、category を分ける。
@@ -128,13 +130,13 @@ jobs:
         id: misconfig
         if: always() && steps.misconfig_scan.outcome == 'success'
         continue-on-error: ${{ !inputs.fail_on_misconfig }}
-        run: trivy convert --format table --exit-code 1 "${RUNNER_TEMP}/trivy-misconfig.json"
+        run: trivy convert --severity CRITICAL,HIGH --format table --exit-code 1 "${RUNNER_TEMP}/trivy-misconfig.json"
 
       - name: Check secret findings
         id: secret
         if: always() && steps.secret_scan.outcome == 'success'
         continue-on-error: ${{ !inputs.fail_on_secret }}
-        run: trivy convert --format table --exit-code 1 "${RUNNER_TEMP}/trivy-secret.json"
+        run: trivy convert --severity CRITICAL,HIGH --format table --exit-code 1 "${RUNNER_TEMP}/trivy-secret.json"
 
       # continue-on-error で握りつぶした指摘を、ログを開かなくても見えるようにする。
       # 握りつぶした step の outcome は failure のまま残るので、それで判定する。
