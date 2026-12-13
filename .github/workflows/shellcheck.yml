@@ -103,15 +103,51 @@ jobs:
           # 直前のステップで入れた shellcheck を使う。取り違えに気づけるよう版を出力する。
           command -v shellcheck
           shellcheck --version
-          # リポジトリ内の全シェルスクリプトを対象に lint する。
+
+          # 対象は、拡張子が .sh / .bash の追跡ファイルと、1 行目が sh / bash / dash / ksh の
+          # シバンである追跡ファイル。bin/ 配下の CLI や husky のフックのように拡張子を
+          # 付けないスクリプトも検査するため (shellcheck はシバンから方言を判定する)。
           # サードパーティ由来の vendor / node_modules 配下は対象外。
-          mapfile -t scripts < <(git ls-files '*.sh' | grep -viE '(^|/)(vendor|node_modules)/' || true)
+          shebang_re='^#![[:space:]]*([^[:space:]]*/)?(env[[:space:]]+(-[^[:space:]]*[[:space:]]+)*)?(sh|bash|dash|ksh)([[:space:]]|$)'
+
+          # git の失敗を「対象なし」と取り違えないよう、プロセス置換を使わず一時ファイルで受ける。
+          # パスは NUL 区切りで扱う (改行区切りだと非 ASCII のパスが引用符付きで出力される)。
+          workdir="$(mktemp -d)"
+          candidates="$workdir/candidates"
+          git ls-files -z -- '*.sh' '*.bash' >"$candidates"
+          # git grep はどの行に一致してもファイルを返すため候補の抽出にだけ使い、1 行目かどうかは
+          # 下のループで確かめる。-I で NUL を含むバイナリを除く。終了コード 1 は「一致なし」。
+          rc=0
+          git grep -I -l -z -E -e "$shebang_re" >>"$candidates" || rc=$?
+          if [ "$rc" -gt 1 ]; then
+            echo "::error::シバンによる対象の列挙に失敗しました (git grep の終了コード: $rc)"
+            exit 1
+          fi
+          LC_ALL=C sort -zu "$candidates" >"$workdir/sorted"
+
+          scripts=()
+          while IFS= read -r -d '' path; do
+            if [[ "${path,,}" =~ (^|/)(vendor|node_modules)/ ]]; then
+              continue
+            fi
+            case "$path" in
+              *.sh | *.bash) ;;
+              *)
+                first=""
+                IFS= read -r first <"$path" || true
+                [[ "$first" =~ $shebang_re ]] || continue
+                ;;
+            esac
+            scripts+=("$path")
+          done <"$workdir/sorted"
+
           if [ "${#scripts[@]}" -eq 0 ]; then
-            echo "シェルスクリプトが見つかりませんでした。スキップします。"
+            echo "シェルスクリプト (拡張子 .sh / .bash、または 1 行目が sh / bash / dash / ksh のシバンのファイル) が見つかりませんでした。スキップします。"
             exit 0
           fi
           printf 'lint 対象: %s\n' "${scripts[@]}"
-          shellcheck --severity=warning "${scripts[@]}"
+          # - で始まるパスを option と読ませないよう、ファイル名の前に -- を置く。
+          shellcheck --severity=warning -- "${scripts[@]}"
 
       - name: Run shellcheck on composite action `run:` blocks
         # composite action (`action.yml`) の `run:` は独立した `.sh` ファイルではないため

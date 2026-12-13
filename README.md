@@ -12,7 +12,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 | `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止 + timeout-minutes 検査 | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
 | `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
 | `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
-| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`                                                                                          |
+| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `**/*.bash`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, 拡張子の無いスクリプトの置き場所（後述）                                   |
 | `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
 | `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
 | `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
@@ -61,6 +61,24 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 
 `run:` からの抽出時に付与する行番号は元の `action.yml` の行番号と一致するため、報告された位置をそのまま該当行として読める。`shell: python` / `pwsh` などのステップは shellcheck の対象から除外される。
 
+### shellcheck が検査するファイル
+
+`shellcheck.yml` の「Run shellcheck」は、追跡ファイルのうち次のどちらかに当たるものを検査する。`vendor/` と `node_modules/` の配下は、大文字小文字を問わず対象外とする。
+
+- 拡張子が `.sh` / `.bash` のファイル（シバンの有無は問わない）
+- 1 行目が `sh` / `bash` / `dash` / `ksh` のシバンのファイル（`#!/bin/sh`、`#!/usr/bin/env bash`、`#!/usr/bin/env -S bash -e` など）
+
+2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。NUL を含むファイルはバイナリとみなし、1 行目がシバンでも対象にしない。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
+
+対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
+
+```bash
+bash tests/shellcheck.sh
+```
+
+- bash 4 以上、`yq`（mikefarah 版）、`shellcheck` が必要
+- CI では本リポジトリ専用の `shellcheck-test.yml` が、`shellcheck.yml` かテストを変更したときと、週 1 回（毎週月曜）に実行する。定期実行の目的と失敗通知の届き先は `free-policy-test.yml` と同じである
+
 ### shellcheck の版
 
 `shellcheck.yml` はランナー同梱の shellcheck を使わず、公式リリースのバイナリを SHA256 検証つきで取得して使う。同梱版は版が固定されず、呼び出し側の pre-commit フックと版がずれると新しい検査をすり抜けるため。
@@ -78,7 +96,11 @@ jobs:
 
 ### 呼び出し側スタブの `paths` について
 
-reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。composite action を持つリポジトリでは、スタブ側の `paths` にも `.github/actions/**`、`**/action.yml`、`**/action.yaml` を追加すること（追加しないと composite action だけを変更したコミットで lint が起動しない）。
+reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。スタブ側の `paths` には、検査の対象になるファイルの置き場所をすべて書くこと。書かなかった場所のファイルだけを変更したコミットでは、lint が起動しない。
+
+- composite action を持つリポジトリでは、`.github/actions/**`、`**/action.yml`、`**/action.yaml` を足す
+- 拡張子の無いスクリプトを持つリポジトリでは、その置き場所（`bin/**`、`.husky/**`、ルート直下のファイル名など）を足す。置き場所が多くて書き切れないときは、`paths` を付けずに常に実行する
+- スタブ自身（`.github/workflows/shellcheck.yml`）を足す。足さないと、参照する ci-workflows の版を上げる PR で lint が起動せず、新しい版の検査を通るかを確かめられない
 
 ```yaml
 on:
@@ -86,9 +108,14 @@ on:
     branches: [main, master]
     paths:
       - '**/*.sh'
+      - '**/*.bash'
       - '.github/actions/**'
       - '**/action.yml'
       - '**/action.yaml'
+      - '.github/workflows/shellcheck.yml'
+      # 拡張子の無いスクリプトの置き場所 (リポジトリに合わせる)
+      - 'bin/**'
+      - '.husky/**'
 ```
 
 ## 使い方（呼び出し側スタブ）
@@ -130,23 +157,23 @@ jobs:
 
 雛形は、次の配置条件を満たすリポジトリにだけ置く。対象の無い検査を置くと、何も検査しないまま緑になる。
 
-| 雛形                            | 配置条件                                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `gitleaks.yml`                  | すべてのリポジトリ                                                                                                            |
-| `trivy.yml`                     | すべてのリポジトリ                                                                                                            |
-| `zizmor.yml`                    | すべてのリポジトリ                                                                                                            |
-| `free-policy.yml`               | すべてのリポジトリ                                                                                                            |
-| `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                  |
-| `pinact.yml`                    | すべてのリポジトリ                                                                                                            |
-| `typos.yml`                     | すべてのリポジトリ                                                                                                            |
-| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                             |
-| `hadolint.yml`                  | Dockerfile がある                                                                                                             |
-| `shellcheck.yml`                | `*.sh` か `action.yml` / `action.yaml` がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
-| `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                               |
-| `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                 |
-| `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                               |
-| `fallow.yml`                    | TS/JS があり、knip を使っていない                                                                                             |
-| `semantic-pr.yml`               | PR タイトルを Conventional Commits にそろえる                                                                                 |
+| 雛形                            | 配置条件                                                                                                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks.yml`                  | すべてのリポジトリ                                                                                                                    |
+| `trivy.yml`                     | すべてのリポジトリ                                                                                                                    |
+| `zizmor.yml`                    | すべてのリポジトリ                                                                                                                    |
+| `free-policy.yml`               | すべてのリポジトリ                                                                                                                    |
+| `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                          |
+| `pinact.yml`                    | すべてのリポジトリ                                                                                                                    |
+| `typos.yml`                     | すべてのリポジトリ                                                                                                                    |
+| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                                     |
+| `hadolint.yml`                  | Dockerfile がある                                                                                                                     |
+| `shellcheck.yml`                | `*.sh` / `*.bash`、`sh` / `bash` / `dash` / `ksh` のシバンを持つ拡張子の無いスクリプト、`action.yml` / `action.yaml` のいずれかがある |
+| `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                                       |
+| `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                         |
+| `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                                       |
+| `fallow.yml`                    | TS/JS があり、knip を使っていない                                                                                                     |
+| `semantic-pr.yml`               | PR タイトルを Conventional Commits にそろえる                                                                                         |
 
 `tests/templates.sh` が、reusable workflow と雛形の対応、雛形の `permissions`、共通章に自動クローズの記述が無いことを検証する（CI は `templates-test.yml`）。
 
