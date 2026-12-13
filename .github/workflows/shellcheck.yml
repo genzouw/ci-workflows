@@ -50,6 +50,8 @@ jobs:
       #
       # 既定値を inputs の default ではなくここに置くのは、push / pull_request で
       # 直接実行されたときは inputs が空になり、default が効かないため。
+      #
+      # 既定の版と SHA256 を変えるときは actionlint.yml の「Install shellcheck」も直す。
       - name: Install shellcheck
         working-directory: ${{ runner.temp }}
         env:
