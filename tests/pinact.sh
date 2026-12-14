@@ -85,6 +85,11 @@ check_file '直下の action.yml' 1 action.yml "${COMPOSITE}" 'action.yml:4:'
 check_file '3 階層下の action.yaml' 1 a/b/c/action.yaml "${COMPOSITE}" 'a/b/c/action.yaml:4:'
 check_file '4 階層下の action.yml' 0 a/b/c/d/action.yml "${COMPOSITE}"
 
+# パスのタブと改行は「パス<TAB>行<TAB>値」の区切りを壊し、ファイル名の後半が sed に渡る
+PINNED=$'on: push\njobs:\n  t:\n    uses: o/r/.github/workflows/x.yml@'"${SHA}"
+check_file 'タブを含むファイル名' 1 $'.github/workflows/a\t1e id;#.yml' "${PINNED}" 'タブか改行を含むファイル名'
+check_file '改行を含むファイル名' 1 $'.github/workflows/a\nb.yml' "${PINNED}" 'タブか改行を含むファイル名'
+
 # 構文エラーは成功にしない
 check 'YAML の構文エラー' 1 '      - { uses: a/b@v1' 'YAML を解析できませんでした'
 
