@@ -153,7 +153,7 @@ jobs:
         env:
           # 版は Renovate (.github/renovate.json の customManagers) が更新する。
           # renovate: datasource=github-releases depName=suzuki-shunsuke/pinact extractVersion=^v(?<version>.+)$
-          PINACT_VERSION: 5.0.0
+          PINACT_VERSION: 5.0.2
         run: |
           set -euo pipefail
           TARBALL="pinact_linux_amd64.tar.gz"
