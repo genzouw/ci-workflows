@@ -35,15 +35,16 @@
       "description": [
         "env に直書きした *_VERSION を更新対象にする。直書きの版は Renovate の既定の対象外で、古いまま放置されても誰も気づけない。",
         "対象にする行の直前に `# renovate: datasource=<datasource> depName=<owner/repo>` の注釈を置く。注釈のない *_VERSION は従来どおり手動更新。",
+        "タグと値の形が違うもの (タグ v1.2.3 に対し値 1.2.3 など) は、注釈の末尾に ` extractVersion=<正規表現>` を足し、タグから値の部分を version という名前付きグループで取り出す。",
         "注釈を付けてよいのは、次の 2 つを満たすものだけ。",
-        "1. 版だけを上げれば取得できる。バイナリを直接取得するものは、チェックサムを上流から取得して検証する (SHA256 を直書きしているものは、版だけ上がると検証で落ちる)。uvx のようにパッケージマネージャーがレジストリから取得するものは、版の指定だけでよい。",
+        "1. 版だけを上げれば取得できる。バイナリを直接取得するものは、チェックサムを上流から取得して検証する (SHA256 を直書きしているものは、版だけ上がると検証で落ちる)。npm と PyPI からパッケージマネージャーで取得するもの (fallow・renovate・zizmor) は、版の完全一致での指定だけでよい。上流のチェックサムは自前で照合できないが、取得の整合性はレジストリとパッケージマネージャーに委ねる。版を直書きしたまま止まるほうが害が大きいため。",
         "2. インストールの失敗が CI で赤になる。上流がアセット名やチェックサムの配布形式を変えると、1 を満たしていても取得に失敗する (hadolint は v2.15.0 で変えた)。失敗が continue-on-error で隠れると、壊れた更新 PR をそのままマージしてしまう。"
       ],
       "managerFilePatterns": [
         "/^\\.github/(workflows|actions)/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)\\n\\s*[A-Z][A-Z0-9_]*_VERSION: (?<currentValue>\\S+)"
+        "# renovate: datasource=(?<datasource>[a-z-]+) depName=(?<depName>\\S+)(?: extractVersion=(?<extractVersion>\\S+))?\\n\\s*[A-Z][A-Z0-9_]*_VERSION: (?<currentValue>\\S+)"
       ]
     }
   ],
@@ -87,7 +88,7 @@
     },
     {
       "description": [
-        "renovate-config-validator.yml の Node.js は、検証対象の renovate の engines (44 系は node ^24.11.0) に合わせている。",
+        "renovate-config-validator.yml の Node.js は、検証対象の renovate の engines に合わせている。",
         "engines が次の major を含む renovate へ上げるまで、node の major 更新を止める。"
       ],
       "matchManagers": [

@@ -42,13 +42,17 @@ jobs:
 
       - name: Install Trivy
         env:
-          TRIVY_VERSION: v0.70.0
+          # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+          # checks bundle は実行時に最新を取得するため、本体が古いと
+          # minimum_trivy_version を満たさない新しい検査が読み飛ばされる。
+          # renovate: datasource=github-releases depName=aquasecurity/trivy
+          TRIVY_VERSION: v0.77.0
         run: |
           ARCH=Linux-64bit
           BASE_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}"
           TARBALL="trivy_${TRIVY_VERSION#v}_${ARCH}.tar.gz"
-          curl -sSfL -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl -sSfL -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl --proto '=https' --tlsv1.2 -sSfL -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
           grep "${TARBALL}" trivy_checksums.txt | sha256sum -c -
           tar -xzf "${TARBALL}" trivy
           sudo install -m 0755 trivy /usr/local/bin/trivy

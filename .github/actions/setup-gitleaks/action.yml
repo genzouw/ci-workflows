@@ -46,8 +46,8 @@ runs:
         TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_${ARCH}.tar.gz"
         BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
 
-        curl -fsSLO "${BASE_URL}/${TARBALL}"
-        curl -fsSLo checksums.txt "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+        curl --proto '=https' --tlsv1.2 -fsSLO "${BASE_URL}/${TARBALL}"
+        curl --proto '=https' --tlsv1.2 -fsSLo checksums.txt "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
 
         # grep がヒット 0 件で exit 1 になるため、アセット名が変わった場合もここで失敗する
         # (検証を素通りして未検証のバイナリを実行することはない)。
