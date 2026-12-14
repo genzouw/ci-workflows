@@ -226,6 +226,9 @@ init_repo "$casing"
 #   16 行目: 許可した名前を含んでいても、プロバイダ名付きになるので検出する
 #   17 行目: 検出 2 に出る (複数形)
 #   18 行目: 検出 2 に出る (連番の数字付き。マーカーを付けても除外されない)
+#   19・20 行目: 出ない (キャッシュのキー名。プロバイダ名が区切りの直後にある)
+#   21 行目: マーカーで除外される (キャッシュのキー名を含む、許可していない secrets 参照)
+#   22 行目: 検出 2 に出る (キャッシュのキー名の手前に鍵名がある)
 # 行番号は下の期待値と対応しているので、行を足すときは末尾に足す。
 hyphen="$tmp/hyphen"
 put "$hyphen" .github/workflows/ci.yml <<'EOF'
@@ -247,6 +250,10 @@ jobs:
       - run: echo "hf-reviewdog_github_api_token"
       - run: echo "--openai-keys"
       - run: echo "--openai-key2" # free-policy: allow 予備の鍵
+          key: ${{ runner.os }}-hf-cache-key
+          key: together-cache-keys-v1
+          key: hf-cache-key-${{ secrets.OTHER }} # free-policy: allow キャッシュ名
+      - run: echo "--openai-api-key-cache-key"
 EOF
 init_repo "$hyphen"
 
@@ -528,6 +535,7 @@ key .github/workflows/ci.yml:10
 key .github/workflows/ci.yml:16
 key .github/workflows/ci.yml:17
 key .github/workflows/ci.yml:18
+key .github/workflows/ci.yml:22
 '
   run_scan "$hyphen" ALLOWED_SECRETS='LLM_CRED REVIEWDOG_GITHUB_API_TOKEN'
   expect_hits "ハイフン区切り: _ 区切りと同じ名前として検出し、プロバイダ名付きの行はマーカーで除外しない" 1 "$hyphen_hits"

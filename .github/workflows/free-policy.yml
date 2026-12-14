@@ -142,6 +142,10 @@ jobs:
           # (tokenizer や keyword を含むキャッシュ名など) まで鍵名とみなす。
           hyphen_key_pattern="${key_pattern}S?[0-9]*(_|$)"
           hyphen_provider_pattern="${provider_name_pattern}S?[0-9]*(_|$)"
+          # キャッシュのキー名を表す語。ハイフンを読み替えた名前からは、照合の前に `KEY` を外す。
+          # 外さないと、プロバイダ名を含むモデルキャッシュのキー名が、マーカーでも
+          # enforce: false でも通せない違反になる。検出 2 と drop_marked の両方で使う。
+          cache_key_pattern='_CACHE_KEYS?'
 
           # 課金可能な LLM / 検索 API のエンドポイント (検出 3 と、行内マーカーの判定で使う)。
           host_pattern='(api\.openai\.com|[a-z0-9-]+\.openai\.azure\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|aiplatform\.googleapis\.com|api\.deepseek\.com|api\.mistral\.ai|api\.cohere\.(ai|com)|api\.groq\.com|api\.perplexity\.ai|api\.x\.ai|api\.together\.(xyz|ai)|openrouter\.ai|api\.tavily\.com|api\.exa\.ai|serpapi\.com|api\.search\.brave\.com|api\.firecrawl\.dev|api\.replicate\.com|(api-inference|router)\.huggingface\.co)'
@@ -229,7 +233,7 @@ jobs:
           # なら通る」行が生まれる)。
           drop_marked() {
             PROVIDER="(^|[^A-Z0-9])$provider_pattern" HYPHEN="(^|[^A-Z0-9])${provider_pattern}S?[0-9]*([^A-Z0-9]|$)" \
-              HOST="$host_pattern" TAGGED="${1:-}" FIXED="$fixed" awk '
+              CACHE_KEY="$cache_key_pattern" HOST="$host_pattern" TAGGED="${1:-}" FIXED="$fixed" awk '
               BEGIN { fixed = ENVIRON["FIXED"] }
               { kind = "" }
               ENVIRON["TAGGED"] != "" {
@@ -242,6 +246,7 @@ jobs:
                 sub(/^[^:]*:[0-9]+:/, "", body)
                 joined = toupper(body)
                 gsub(/-/, "_", joined)
+                gsub(ENVIRON["CACHE_KEY"], "_CACHE", joined)
               }
               kind == "dynamic" || toupper(body) ~ ENVIRON["PROVIDER"] || joined ~ ENVIRON["HYPHEN"] || tolower(body) ~ ENVIRON["HOST"] {
                 print
@@ -430,6 +435,7 @@ jobs:
             joined = word
             gsub(/-/, "_", joined)
             if (joined in ok) return 0
+            gsub(cache_key, "_CACHE", joined)
             # 許可した名前を含む語は、汎用の鍵名パターンでは違反にしない。
             # プロバイダ名付きになる場合は、許可した名前を含んでいても違反にする。
             return joined ~ hprovider || (!matched && joined ~ hkey)
@@ -440,6 +446,7 @@ jobs:
           raw="$(
             awk -v allowed="$allowed_names" -v key="$key_pattern" -v provider="$provider_name_pattern" \
               -v hkey="$hyphen_key_pattern" -v hprovider="$hyphen_provider_pattern" \
+              -v cache_key="$cache_key_pattern" \
               -f "$work/key-name.awk" -- "${targets[@]/#/./}"
           )"
           hits="$(printf '%s\n' "$raw" | drop_marked | sed '/^$/d')"
