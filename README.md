@@ -411,7 +411,7 @@ jobs:
 
 1 が見るのは**式（`${{ ... }}`）の内側に現れる `secrets` コンテキストの参照だけ**である。`run:` 内の Python 標準ライブラリ呼び出し（`secrets.token_hex(8)`）やファイル名（`.secrets.baseline`）のように、式の外にある文字列は対象にしない。複数行にまたがる式、`secrets['NAME']` の添字参照、大文字小文字の違い（`SECRETS.name`）も同じ参照として扱う。添字が動的な参照（`secrets[format(...)]`）は、どの Secret を読むか静的に決まらないため常に違反とする。
 
-2 と 3 も大文字小文字を区別しない。2 は行を識別子（英数字と `_` の並び）に分け、大文字に揃えてから鍵名パターンと照合する。`openai-api-key` のようなハイフン区切りの名前は、`-` を `_` に読み替えた名前（`OPENAI_API_KEY`）でも照合する。読み替えた名前は、末尾の語（`KEY` / `TOKEN` など。複数形と連番の数字を含む）が単語の終わりにある場合だけ合致する（`hf-tokenizers` は鍵名とみなさない）。キャッシュのキー名（`hf-cache-key` など、`cache` の直後の `key` / `keys`）の `key` は、読み替えた名前では末尾の語とみなさない。行内マーカーの判定も同じ読み替えをする。Action の `with:` に小文字で書いた入力名（`anthropic_api_key` / `claude_code_oauth_token`）も、`ANTHROPIC_API_KEY` と同じく検出する。3 はホスト名を大文字小文字を区別せずに照合する（`API.OpenAI.com` も `api.openai.com` と同じく検出する）。
+2 と 3 も大文字小文字を区別しない。2 は行を識別子（英数字と `_` の並び）に分け、大文字に揃えてから鍵名パターンと照合する。`openai-api-key` のようなハイフン区切りの名前は、`-` を `_` に読み替えた名前（`OPENAI_API_KEY`）でも照合する。読み替えた名前は、末尾の語（`KEY` / `TOKEN` など。複数形と連番の数字を含む）が単語の終わりにある場合だけ合致する（`hf-tokenizers` は鍵名とみなさない）。キャッシュのキー名（`hf-cache-key` など、`cache` の直後の `key` / `keys`）の `key` は、読み替えた名前では末尾の語とみなさない。行内マーカーの判定も同じ読み替えをする。ハイフン区切りの名前を許可するときは、`allowed_secrets` に `_` 区切りで指定する。許可した名前を含むハイフン語は、汎用の鍵名パターンでは違反にしない（プロバイダ名付きになる場合は違反にする）。Action の `with:` に小文字で書いた入力名（`anthropic_api_key` / `claude_code_oauth_token`）も、`ANTHROPIC_API_KEY` と同じく検出する。3 はホスト名を大文字小文字を区別せずに照合する（`API.OpenAI.com` も `api.openai.com` と同じく検出する）。
 
 走査対象は、`.github/` 配下の YAML / JSON / JSON5、リポジトリルート直下の Renovate 設定（`renovate.json` / `renovate.json5` / `.renovaterc` / `.renovaterc.json` / `.renovaterc.json5`）、composite action 定義（`action.yml` / `action.yaml`）のみ。ポリシーが禁止しているのは「CI/CD および自動化ワークフローへの組み込み」であり、`AGENTS.md` や README がポリシー解説として鍵名を列挙しているのを誤検知しないための限定である。
 
