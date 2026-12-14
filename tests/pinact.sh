@@ -67,6 +67,8 @@ check 'キーと値のクオート' 0 "      - \"uses\": 'actions/checkout@${SHA
 check 'name の後の uses' 0 $'      - name: a\n        uses: actions/checkout@'"${SHA} # v4.2.2"
 check 'コメントと --- の後' 0 $'      # c\n      - uses: actions/checkout@v4\n---\n# c\nname: u'
 check 'ローカル参照と docker' 0 $'      - { uses: ./.github/actions/a }\n      - { uses: $/.github/actions/a }\n      - { uses: "docker://alpine:latest" }'
+check '@ を含む docker とローカル参照' 0 $'      - { uses: "docker://alpine@sha256:0123" }\n      - { uses: ./actions/a@b }\n      - { uses: $/actions/a@b }'
+check '値の直後に } が続く' 1 $'      - {\n          uses: actions/checkout@v4}' "${LOC}8:"
 check 'with の uses キー' 0 $'      - uses: actions/checkout@v4\n        with: { uses: a/b@v1 }'
 check 'run 内の文字列' 0 $'      - run: |\n          echo "{ uses: a/b@v1 }"'
 
