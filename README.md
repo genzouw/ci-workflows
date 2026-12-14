@@ -32,6 +32,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 `gitleaks.yml` (本リポジトリの reusable workflow) と、呼び出し側リポジトリが独自に持つ gitleaks 実行ワークフローの
 両方がこの action を経由することで、`run:` ブロック内に `GITLEAKS_VERSION` を二重管理する状態を解消する
 （`run:` 内の文字列は Renovate の既定では更新対象外だが、`uses:` の SHA ピンは対象になる）。
+ただし本リポジトリの `gitleaks.yml` の参照は Renovate の対象外で、手動で更新する（手順は [`gitleaks.yml`](.github/workflows/gitleaks.yml) のコメントを参照）。
 
 ```yaml
 - name: Setup gitleaks
@@ -42,19 +43,19 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 ```
 
 - バージョンを一時的に固定したい場合のみ `with: { version: '8.30.1' }` で上書きする。通常は指定しない
-- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。更新は Renovate (`github-actions` manager) が自動でPRを出す
+- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。呼び出し側の更新は Renovate (`github-actions` manager) が自動でPRを出す
 
 ## composite action（`.github/actions/**`）の検証範囲
 
 composite action は `.github/workflows/**` の外にあるため、ワークフロー向けの lint がそのままでは届かない。本リポジトリでは以下の形で穴を埋めている。
 
-| 検証内容                        | 担当                                                                 | 備考                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）     |
-| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                |
-| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす   |
-| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査するが `continue-on-error: true` のためビルドは落とさない（SARIF 報告のみ） |
-| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                  |
+| 検証内容                        | 担当                                                                 | 備考                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）                                                      |
+| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                                                                 |
+| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす                                                    |
+| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査する。既定では SARIF の報告のみで、`fail_on_severity` を渡したときだけ検出でジョブを落とす（後述の `zizmor.yml` の節を参照） |
+| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                                                                   |
 
 `actionlint` 本体は composite action のスキーマを検証できない（`action.yml` を渡すと workflow スキーマとして解釈し `"jobs" section is missing` で失敗する）。そのため composite action の YAML スキーマ全体の検証は未カバーであり、上表のとおり `shell:` 必須の 1 点のみを個別に検証している。
 
@@ -118,6 +119,32 @@ jobs:
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
 
+## `zizmor.yml`（ワークフローのセキュリティ監査）
+
+zizmor でリポジトリ全体のワークフローと composite action を監査し、結果を SARIF として code scanning（Security タブ）へアップロードする。
+
+zizmor は `--format sarif` で実行すると、検出があっても終了コードが 0 になる。そのため SARIF の生成だけではジョブは失敗しない。合否は、入力 `fail_on_severity` を渡したときだけ、SARIF のアップロード後に `zizmor --format plain --min-severity <値>` を実行して判定する。
+
+zizmor の版は `zizmor.yml` の `env` で固定し、SARIF の生成と判定で同じ版を使う。新しい版への更新は Renovate が PR を出す。
+
+### 入力
+
+| 入力               | 既定 | 用途                                                                                                                            |
+| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `fail_on_severity` | 空   | `informational` / `low` / `medium` / `high` のいずれか。この深刻度以上の検出があればジョブを失敗させる。空なら SARIF の報告のみ |
+
+既定を空にしているのは、入力を足す前から呼び出していたリポジトリに検出が残るものがあり、既定で落とすとそれらの push が一斉に失敗するためである。既定のままでは、必須チェック `zizmor` が緑でも「zizmor の検出が無い」ことは意味しない。PR で新しく入った検出は、注釈と `Code scanning results` のチェックに出る。このチェックを必須にしていないリポジトリでは、マージは止まらない。
+
+検出を片付けたリポジトリは、スタブで値を渡して赤検知に切り替える。残す検出は、直すか、`.github/zizmor.yml` の `rules.<監査名>.ignore` に理由を添えて登録してから値を渡す。一覧にない値を渡すと zizmor が引数エラー（終了コード 2）で失敗し、判定を飛ばして成功にはならない。
+
+```yaml
+jobs:
+  zizmor:
+    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_severity: low
+```
+
 ## `dependency-review.yml`（新規依存のゲート）
 
 ### `trivy.yml` との役割分担（重複ではない）
@@ -125,11 +152,11 @@ jobs:
 |            | `trivy.yml`                                                | `dependency-review.yml`                 |
 | ---------- | ---------------------------------------------------------- | --------------------------------------- |
 | 走査範囲   | ツリー全体（既存の依存を含む）                             | PR の差分で**追加・更新された依存**のみ |
-| 判定       | `--exit-code 0` で**報告のみ**（SARIF を Security タブへ） | 閾値以上なら**PR を落とす**             |
+| 判定       | 脆弱性は**報告のみ**。misconfig と secret は既定で報告のみ | 閾値以上なら**PR を落とす**             |
 | ライセンス | 見ない                                                     | `deny-licenses` で判定できる            |
 | 目的       | 今あるものの可視化                                         | これから増やすものの遮断                |
 
-`trivy.yml` を報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
+`trivy.yml` の脆弱性検査を報告のみにし、misconfig と secret の検査も既定で報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
 その結果、**脆弱な依存の追加を止める検査は現状ひとつも無い**。本ワークフローがその役割を担う。
 
 GitHub Actions も依存グラフの対象に含まれるため、`package.json` などのマニフェストを持たない
@@ -175,10 +202,10 @@ PR へのサマリーコメント投稿（`comment-summary-in-pr`）は `pull-re
 
 `actionlint` 本体の lint に加えて、次の 2 つを独自に検査し、違反があれば job を失敗させる。
 
-| 検査（ステップ名）                                    | 走査対象                                            | 違反とするもの                                                    |
-| ----------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------- |
-| 「Reject non-SHA action references in `uses:`」       | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照 |
-| 「Reject pull_request_target」                        | `.github/workflows` 配下の YAML                     | `on:` に `pull_request_target` を含むワークフロー                 |
+| 検査（ステップ名）                              | 走査対象                                             | 違反とするもの                                                    |
+| ----------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 「Reject non-SHA action references in `uses:`」 | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照 |
+| 「Reject pull_request_target」                  | `.github/workflows` 配下の YAML                      | `on:` に `pull_request_target` を含むワークフロー                 |
 
 どちらも行単位の文字列検索ではなく、`yq` で YAML を解析して判定する。
 YAML には同じ値の書き方が複数あり（`on: pull_request_target` のような文字列の形、`- { uses: ... }` のようなフロー形式、値を次の行に書く `uses: >-` など）、行単位の検索ではどれかを見逃すため。
@@ -190,11 +217,11 @@ YAML として読めないファイルがあれば、違反なしとはせず jo
 `uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ（`parallel:` グループ内を含む）、composite action のステップから読む。
 参照の種類ごとの条件は次のとおり。
 
-| 参照の種類                | 例                                                   | 条件                                                                                 |
-| ------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 同じリポジトリのファイル  | `./.github/actions/setup`、`$/.github/actions/setup` | 対象外                                                                               |
-| Docker イメージ           | `docker://alpine:3.20@sha256:<64桁> # 3.20`          | `@sha256:` のダイジェストで終わる。タグだけの参照（`docker://alpine:3.20`）は違反     |
-| Action・reusable workflow | `actions/checkout@<40桁SHA> # v4.2.2`                | 40 桁のコミット SHA で終わる。ref の無い参照（`actions/checkout`）も違反              |
+| 参照の種類                | 例                                                   | 条件                                                                              |
+| ------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 同じリポジトリのファイル  | `./.github/actions/setup`、`$/.github/actions/setup` | 対象外                                                                            |
+| Docker イメージ           | `docker://alpine:3.20@sha256:<64桁> # 3.20`          | `@sha256:` のダイジェストで終わる。タグだけの参照（`docker://alpine:3.20`）は違反 |
+| Action・reusable workflow | `actions/checkout@<40桁SHA> # v4.2.2`                | 40 桁のコミット SHA で終わる。ref の無い参照（`actions/checkout`）も違反          |
 
 `$/` で始まる参照は、GitHub がワークフロー自身のリポジトリとコミット SHA に解決するため、`./` と同じく対象外とする。
 
@@ -299,6 +326,68 @@ jobs:
     uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@<full-commit-SHA> # vX.Y.Z
     with:
       fail: true
+```
+
+## `hadolint.yml`（Dockerfile lint）
+
+リポジトリ内の全 Dockerfile を hadolint で検査する。
+Dockerfile が無ければ何もせず成功する。
+
+### 入力
+
+| 入力   | 既定    | 用途                                                     |
+| ------ | ------- | -------------------------------------------------------- |
+| `fail` | `false` | `true` にすると、hadolint の指摘があればジョブが失敗する |
+
+名前・型・既定値は `markdownlint.yml` の `fail` にそろえている。
+既定の `false` では、`Run hadolint` ステップに `continue-on-error` が付き、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+`continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
+
+指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
+
+```yaml
+jobs:
+  hadolint:
+    uses: genzouw/ci-workflows/.github/workflows/hadolint.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail: true
+```
+
+## `trivy.yml`（脆弱性・設定ミス・シークレットの fs スキャン）
+
+リポジトリ全体を Trivy で走査し、CRITICAL と HIGH の指摘を SARIF で Security タブへ上げる。
+走査の種類ごとに SARIF の category を分ける。
+
+| 走査の種類            | SARIF の category | 失敗に切り替える入力 |
+| --------------------- | ----------------- | -------------------- |
+| 脆弱性 (vuln)         | `trivy-fs`        | なし（常に報告のみ） |
+| 設定ミス (misconfig)  | `trivy-misconfig` | `fail_on_misconfig`  |
+| シークレット (secret) | `trivy-secret`    | `fail_on_secret`     |
+
+指摘が 0 件でも SARIF を上げる。
+修正済みの指摘の code scanning alert は、既定ブランチで 0 件の SARIF が上がった時点で閉じる。
+
+### 入力
+
+| 入力                | 既定    | 用途                                                        |
+| ------------------- | ------- | ----------------------------------------------------------- |
+| `fail_on_misconfig` | `false` | `true` にすると、設定ミスの指摘があればジョブが失敗する     |
+| `fail_on_secret`    | `false` | `true` にすると、シークレットの指摘があればジョブが失敗する |
+
+既定の `false` では、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+ただし PR が新しい CRITICAL / HIGH の指摘を持ち込むと、ジョブが成功しても code scanning の結果チェックは失敗し得る（[GitHub の既定のしきい値](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests)の場合）。
+指摘の判定は Trivy の実行と別のステップで行うため、Trivy 自体の失敗は入力にかかわらずジョブを失敗させる。
+
+指摘を片付けたリポジトリは、スタブで入力を `true` にして赤検知に切り替える。
+
+```yaml
+jobs:
+  trivy:
+    uses: genzouw/ci-workflows/.github/workflows/trivy.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_misconfig: true
 ```
 
 ## `typos.yml`（スペルミス検出）
@@ -482,7 +571,7 @@ bash tests/free-policy.sh
 - リポジトリオーナーへの新規 Secret 発行依頼
 - そのサービスが「無料枠」型かどうかの判定
 
-いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留めは `actionlint.yml`（「Reject non-SHA action references in `uses:`」）が強制している**ため、本ワークフローでは重複して実装していない。`zizmor.yml` は監査の結果を SARIF で報告するだけで、`continue-on-error: true` のため PR を落とさない。
+いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留めは `actionlint.yml`（「Reject non-SHA action references in `uses:`」）が強制している**ため、本ワークフローでは重複して実装していない（`zizmor.yml` もピン留めされていない参照を検出するが、`fail_on_severity` を渡さない呼び出しでは報告のみで、マージは止めない）。
 
 ### 段階導入と例外
 

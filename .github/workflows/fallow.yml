@@ -16,7 +16,7 @@ name: fallow
 #   フルスキャンを赤検知にすると、その PR と無関係な負債で全 PR が落ちて機能しない。
 #   audit は判定対象を「変更ファイル」かつ「その変更で新たに導入された指摘」(既定の
 #   --gate new-only) に限定するため、既存の負債を無視して「これから増えるもの」だけを
-#   止められる。dependency-review.yml と同じ思想で、trivy.yml (報告のみ) と対になる。
+#   止められる。dependency-review.yml と同じ思想で、trivy.yml (脆弱性は報告のみ) と対になる。
 #
 # なぜ公式 Action (fallow-rs/fallow) を使わず CLI を直接実行するのか:
 #   本リポジトリと配布先リポジトリはいずれも Actions の許可リストが "selected"
