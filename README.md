@@ -151,11 +151,11 @@ jobs:
 |            | `trivy.yml`                                                | `dependency-review.yml`                 |
 | ---------- | ---------------------------------------------------------- | --------------------------------------- |
 | 走査範囲   | ツリー全体（既存の依存を含む）                             | PR の差分で**追加・更新された依存**のみ |
-| 判定       | `--exit-code 0` で**報告のみ**（SARIF を Security タブへ） | 閾値以上なら**PR を落とす**             |
+| 判定       | 脆弱性は**報告のみ**。misconfig と secret は既定で報告のみ | 閾値以上なら**PR を落とす**             |
 | ライセンス | 見ない                                                     | `deny-licenses` で判定できる            |
 | 目的       | 今あるものの可視化                                         | これから増やすものの遮断                |
 
-`trivy.yml` を報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
+`trivy.yml` の脆弱性検査を報告のみにし、misconfig と secret の検査も既定で報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
 その結果、**脆弱な依存の追加を止める検査は現状ひとつも無い**。本ワークフローがその役割を担う。
 
 GitHub Actions も依存グラフの対象に含まれるため、`package.json` などのマニフェストを持たない
@@ -275,6 +275,68 @@ jobs:
     uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@<full-commit-SHA> # vX.Y.Z
     with:
       fail: true
+```
+
+## `hadolint.yml`（Dockerfile lint）
+
+リポジトリ内の全 Dockerfile を hadolint で検査する。
+Dockerfile が無ければ何もせず成功する。
+
+### 入力
+
+| 入力   | 既定    | 用途                                                     |
+| ------ | ------- | -------------------------------------------------------- |
+| `fail` | `false` | `true` にすると、hadolint の指摘があればジョブが失敗する |
+
+名前・型・既定値は `markdownlint.yml` の `fail` にそろえている。
+既定の `false` では、`Run hadolint` ステップに `continue-on-error` が付き、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+`continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
+
+指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
+
+```yaml
+jobs:
+  hadolint:
+    uses: genzouw/ci-workflows/.github/workflows/hadolint.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail: true
+```
+
+## `trivy.yml`（脆弱性・設定ミス・シークレットの fs スキャン）
+
+リポジトリ全体を Trivy で走査し、CRITICAL と HIGH の指摘を SARIF で Security タブへ上げる。
+走査の種類ごとに SARIF の category を分ける。
+
+| 走査の種類            | SARIF の category | 失敗に切り替える入力 |
+| --------------------- | ----------------- | -------------------- |
+| 脆弱性 (vuln)         | `trivy-fs`        | なし（常に報告のみ） |
+| 設定ミス (misconfig)  | `trivy-misconfig` | `fail_on_misconfig`  |
+| シークレット (secret) | `trivy-secret`    | `fail_on_secret`     |
+
+指摘が 0 件でも SARIF を上げる。
+修正済みの指摘の code scanning alert は、既定ブランチで 0 件の SARIF が上がった時点で閉じる。
+
+### 入力
+
+| 入力                | 既定    | 用途                                                        |
+| ------------------- | ------- | ----------------------------------------------------------- |
+| `fail_on_misconfig` | `false` | `true` にすると、設定ミスの指摘があればジョブが失敗する     |
+| `fail_on_secret`    | `false` | `true` にすると、シークレットの指摘があればジョブが失敗する |
+
+既定の `false` では、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+ただし PR が新しい CRITICAL / HIGH の指摘を持ち込むと、ジョブが成功しても code scanning の結果チェックは失敗し得る（[GitHub の既定のしきい値](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests)の場合）。
+指摘の判定は Trivy の実行と別のステップで行うため、Trivy 自体の失敗は入力にかかわらずジョブを失敗させる。
+
+指摘を片付けたリポジトリは、スタブで入力を `true` にして赤検知に切り替える。
+
+```yaml
+jobs:
+  trivy:
+    uses: genzouw/ci-workflows/.github/workflows/trivy.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_misconfig: true
 ```
 
 ## `typos.yml`（スペルミス検出）
