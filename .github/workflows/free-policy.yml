@@ -208,7 +208,9 @@ jobs:
           # 揃えてから照合する (小文字で書いた Secret 名で擦り抜けられないようにする)。
           # 照合するのは行の内容だけで、検出行の先頭の「パス:行番号:」は外す。パスまで
           # 照合すると、ファイル名がプロバイダ名付きのパターンに合致するファイル
-          # (hf_token_sync.yml など) では、行の内容に関係なくマーカーが 1 行も効かなくなる。
+          # (プロバイダ名付きの鍵名をそのままファイル名にしたものなど) では、行の内容に
+          # 関係なくマーカーが 1 行も効かなくなる。ファイル名の実例を書かないのは、
+          # 本ワークフロー自身も走査対象で、書いた名前が検出 2 に合致するため。
           # パスに `:` を含む場合は前置を外せず、パスも照合の対象に残る (除外が減る側)。
           # パターンは -v ではなく環境変数で渡す。-v はバックスラッシュをエスケープとして
           # 解釈するため、host_pattern の `\.` が崩れる。
@@ -365,16 +367,22 @@ jobs:
           # grep も awk と同じく、結果を先に変数へ受けてからマーカーを除外する。
           # grep は 1 件も合致しないと 1 を返すので、1 だけを「違反なし」として許す。
           # 2 以上 (走査対象を読めないなど) は job を失敗させる。
+          # 引数は grep のオプションとパターン (-e) をそのまま渡す。
           scan_lines() {
-            grep -HnEI -e "$1" -- "${targets[@]}" || [ "$?" -eq 1 ]
+            grep -HnEI "$@" -- "${targets[@]}" || [ "$?" -eq 1 ]
           }
-          raw="$(scan_lines "^[[:space:]]*-?[[:space:]]*[\"']?secret[s][\"']?[[:space:]]*:[[:space:]]*inherit")"
+          raw="$(scan_lines -e "^[[:space:]]*-?[[:space:]]*[\"']?secret[s][\"']?[[:space:]]*:[[:space:]]*inherit")"
           hits="$(printf '%s\n' "$raw" | drop_marked | sed '/^$/d')"
           add_finding 'secrets: inherit (全 Secrets を無条件に転送するため禁止)' "$hits"
 
           # --- 2. 従量課金 API キーを示す変数名 ---------------------------
           # 行を識別子単位に分け、パターンに合致し、かつ allowed_secrets に無い識別子が
           # ある行を違反とする (allowed_secrets が空なら行全体の検索と同じ結果になる)。
+          # 識別子は大文字に揃えてから照合する。鍵名パターンと allowed_secrets の名前は
+          # 大文字で持っているため、揃えないと Action の with: の入力名のように小文字で
+          # 書いた鍵名が検出から外れる。行内マーカーの判定 (drop_marked) も大文字に
+          # 揃えて照合しており、ここだけ区別すると、マーカーでは除外できない行が
+          # 検出 2 に出ないまま通る。
           cat > "$work/key-name.awk" <<'AWK'
           BEGIN {
             n = split(allowed, a, " ")
@@ -384,7 +392,7 @@ jobs:
           {
             line = $0
             while (match(line, /[A-Za-z0-9_]+/)) {
-              tok = substr(line, RSTART, RLENGTH)
+              tok = toupper(substr(line, RSTART, RLENGTH))
               line = substr(line, RSTART + RLENGTH)
               if ((tok ~ key || tok ~ provider) && !(tok in ok)) {
                 print fname ":" FNR ":" $0
@@ -403,7 +411,10 @@ jobs:
           add_finding '従量課金 API キーを示す変数名 (完全無料ポリシー: 従量課金 API キーの利用は MUST NOT)' "$hits"
 
           # --- 3. 課金可能な API エンドポイント ---------------------------
-          raw="$(scan_lines "$host_pattern")"
+          # ホスト名は大文字小文字を区別しないため、-i で照合する。行内マーカーの判定
+          # (drop_marked) も小文字に揃えて照合しており、ここだけ区別すると、マーカーでは
+          # 除外できない行が検出 3 に出ないまま通る。
+          raw="$(scan_lines -i -e "$host_pattern")"
           hits="$(printf '%s\n' "$raw" | drop_marked | sed '/^$/d')"
           add_finding '課金可能な API エンドポイントへの接続先 (完全無料ポリシー: OpenAI 互換エンドポイント経由も MUST NOT)' "$hits"
 

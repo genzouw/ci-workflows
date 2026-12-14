@@ -187,6 +187,33 @@ jobs:
 EOF
 init_repo "$boundary"
 
+# 大文字小文字を確かめるリポジトリ (検出 2 の鍵名・検出 3 のホスト名)。
+# Action の with: の入力名は小文字で書くのが一般的なため、小文字の鍵名を並べる。
+#   6・9・10・13 行目: 検出 2 に出る (小文字で書いたプロバイダ名付きの鍵名・URL)
+#   11 行目: 検出 3 に出る (大文字を含むホスト名)
+#   14 行目: 検出 2 に出る (小文字で書いたプロバイダ名を含まない鍵名)
+#   15 行目: allowed_secrets に指定すれば外れる (小文字で書いた、GITHUB を単語として含む鍵名)
+# 行番号は下の期待値と対応しているので、行を足すときは末尾に足す。
+casing="$tmp/casing"
+put "$casing" .github/workflows/ci.yml <<'EOF'
+jobs:
+  review:
+    steps:
+      - uses: anthropics/claude-code-action@0000000000000000000000000000000000000000 # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CC_CRED }}
+      - uses: some/action@0000000000000000000000000000000000000000 # v1
+        with:
+          openai_api_key: ${{ secrets.LLM_CRED }}
+          anthropic_api_key: ${{ secrets.LLM_CRED }}
+      - run: curl https://API.OpenAI.com/v1/models
+        env:
+          openai_base_url: http://localhost:11434/v1
+          vendor_api_token: ${{ vars.vendor }}
+          reviewdog_github_api_token: ${{ secrets.REVIEWDOG_GITHUB_API_TOKEN }}
+EOF
+init_repo "$casing"
+
 # 違反の無いリポジトリ。
 clean="$tmp/clean"
 put "$clean" .github/workflows/ci.yml <<'EOF'
@@ -345,6 +372,7 @@ key .github/workflows/ci.yml:23
 key .github/workflows/ci.yml:24
 key .github/workflows/latin1.yml:1
 key .github/workflows/marked.yml:5
+key .github/workflows/marked.yml:7
 key k=v/action.yml:5
 host .github/workflows/ci.yml:25
 host .github/workflows/latin1.yml:1
@@ -372,6 +400,7 @@ inherit .github/workflows/ci.yml:28
 key .github/workflows/ci.yml:23
 key .github/workflows/latin1.yml:1
 key .github/workflows/marked.yml:5
+key .github/workflows/marked.yml:7
 key k=v/action.yml:5
 host .github/workflows/ci.yml:25
 host .github/workflows/latin1.yml:1
@@ -418,6 +447,40 @@ key .github/workflows/ci.yml:7
   # 接頭辞付きのプロバイダ名は、マーカーでも除外できない違反として扱う (enforce: false でも失敗)。
   run_scan "$boundary" ALLOWED_SECRETS=ALEXA_REFRESH_TOKEN ENFORCE=false
   expect_output "境界: 接頭辞付きのプロバイダ名は enforce: false でも失敗する" 1 '  .github/workflows/ci.yml:7:'
+
+  # --- 大文字小文字 (検出 2・検出 3) ---
+  run_scan "$casing"
+  expect_hits "大文字小文字: 小文字の鍵名と大文字を含むホスト名を検出する" 1 '
+ref .github/workflows/ci.yml:6
+ref .github/workflows/ci.yml:9
+ref .github/workflows/ci.yml:10
+ref .github/workflows/ci.yml:15
+key .github/workflows/ci.yml:6
+key .github/workflows/ci.yml:9
+key .github/workflows/ci.yml:10
+key .github/workflows/ci.yml:13
+key .github/workflows/ci.yml:14
+key .github/workflows/ci.yml:15
+host .github/workflows/ci.yml:11
+'
+  # Secret を allowed_secrets で許可しても、小文字で書いたプロバイダ名付きの鍵名は外れない。
+  # allowed_secrets との照合も大文字に揃えるため、許可した名前は小文字で書いても外れる (15 行目)。
+  local casing_allowed='cc_cred LLM_CRED REVIEWDOG_GITHUB_API_TOKEN'
+  local casing_allowed_hits='
+key .github/workflows/ci.yml:6
+key .github/workflows/ci.yml:9
+key .github/workflows/ci.yml:10
+key .github/workflows/ci.yml:13
+key .github/workflows/ci.yml:14
+host .github/workflows/ci.yml:11
+'
+  run_scan "$casing" ALLOWED_SECRETS="$casing_allowed"
+  expect_hits "大文字小文字: allowed_secrets で Secret を許可しても小文字の鍵名は検出する" 1 "$casing_allowed_hits"
+  run_scan "$casing" ALLOWED_SECRETS="$casing_allowed" ENFORCE=false
+  expect_hits "大文字小文字: enforce: false でも検出内容は変わらず job は失敗する" 1 "$casing_allowed_hits"
+  # 11 行目 (ホスト名) だけでも失敗するため、検出 2 の行が失敗の原因に挙がることを個別に確かめる。
+  expect_output "大文字小文字: 小文字の Action の入力名を失敗の原因に挙げる" 1 '  .github/workflows/ci.yml:6:'
+  expect_output "大文字小文字: 小文字のプロバイダ名付きの URL を失敗の原因に挙げる" 1 '  .github/workflows/ci.yml:13:'
 
   # --- 違反なし・走査対象なし ---
   run_scan "$clean"
