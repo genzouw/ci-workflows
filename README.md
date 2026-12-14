@@ -4,23 +4,23 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 
 ## 提供ワークフロー
 
-| ワークフロー                    | 内容                                                                              | job 名 (= check context)                                 | paths フィルタ推奨                                                                                                       |
-| ------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `gitleaks.yml`                  | シークレット漏洩スキャン（全ブランチ履歴）                                        | `Scan for leaked secrets`                                | なし（常時実行）                                                                                                         |
-| `trivy.yml`                     | 脆弱性・設定ミス・シークレットの fs スキャン                                      | `Trivy filesystem scan`                                  | なし（常時実行）                                                                                                         |
-| `zizmor.yml`                    | GitHub Actions ワークフローのセキュリティ監査                                     | `zizmor`                                                 | なし（常時実行）                                                                                                         |
-| `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止                    | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                             |
-| `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                |
-| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`                                                                                                         |
-| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`                                                                                          |
-| `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                         |
-| `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                              |
-| `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
-| `typos.yml`                     | ソースコード・ドキュメント横断のスペルミス検出                                    | `typos (spell check)`                                    | なし（常時実行）                                                                                                         |
-| `semantic-pr.yml`               | PR タイトルの Conventional Commits 準拠を検査（PR 限定）                          | `semantic-pr (conventional commits)`                     | なし（`pull_request` のみ）                                                                                              |
-| `lychee.yml`                    | ドキュメント中のリンク切れ検出（外部 HTTP を伴う）                                | `lychee (broken link check)`                             | `**/*.md`, `**/*.html`, `lychee.toml`                                                                                    |
-| `fallow.yml`                    | TS/JS の変更ファイル品質ゲート（未使用コード・重複・複雑度）（PR 限定）           | `fallow (changed-file quality gate)`                     | TS/JS の各拡張子, `**/package.json`, `.fallowrc.*`, `fallow.toml`                                                        |
-| `renovate-config-validator.yml` | Renovate 設定 (`renovate.json` 系) の構文検証（設定が無ければスキップ）           | `renovate-config-validator (renovate.json syntax check)` | `renovate.json*`, `.github/renovate.json*`, `.gitlab/renovate.json*`, `.renovaterc*`                                     |
+| ワークフロー                    | 内容                                                                              | job 名 (= check context)                                 | paths フィルタ推奨                                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks.yml`                  | シークレット漏洩スキャン（全ブランチ履歴）                                        | `Scan for leaked secrets`                                | なし（常時実行）                                                                                                                                            |
+| `trivy.yml`                     | 脆弱性・設定ミス・シークレットの fs スキャン                                      | `Trivy filesystem scan`                                  | なし（常時実行）                                                                                                                                            |
+| `zizmor.yml`                    | GitHub Actions ワークフローのセキュリティ監査                                     | `zizmor`                                                 | なし（常時実行）                                                                                                                                            |
+| `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止                    | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
+| `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
+| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`                                                                                                                                            |
+| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`                                                                                                                             |
+| `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
+| `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
+| `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
+| `typos.yml`                     | ソースコード・ドキュメント横断のスペルミス検出                                    | `typos (spell check)`                                    | なし（常時実行）                                                                                                                                            |
+| `semantic-pr.yml`               | PR タイトルの Conventional Commits 準拠を検査（PR 限定）                          | `semantic-pr (conventional commits)`                     | なし（`pull_request` のみ）                                                                                                                                 |
+| `lychee.yml`                    | ドキュメント中のリンク切れ検出（外部 HTTP を伴う）                                | `lychee (broken link check)`                             | `**/*.md`, `**/*.html`, `lychee.toml`                                                                                                                       |
+| `fallow.yml`                    | TS/JS の変更ファイル品質ゲート（未使用コード・重複・複雑度）（PR 限定）           | `fallow (changed-file quality gate)`                     | TS/JS の各拡張子, `**/package.json`, `.fallowrc.*`, `fallow.toml`                                                                                           |
+| `renovate-config-validator.yml` | Renovate 設定 (`renovate.json` 系) の構文検証（設定が無ければスキップ）           | `renovate-config-validator (renovate.json syntax check)` | `renovate.json*`, `.github/renovate.json*`, `.gitlab/renovate.json*`, `.renovaterc*`                                                                        |
 
 ## 提供 composite action
 
@@ -32,6 +32,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 `gitleaks.yml` (本リポジトリの reusable workflow) と、呼び出し側リポジトリが独自に持つ gitleaks 実行ワークフローの
 両方がこの action を経由することで、`run:` ブロック内に `GITLEAKS_VERSION` を二重管理する状態を解消する
 （`run:` 内の文字列は Renovate の既定では更新対象外だが、`uses:` の SHA ピンは対象になる）。
+ただし本リポジトリの `gitleaks.yml` の参照は Renovate の対象外で、手動で更新する（手順は [`gitleaks.yml`](.github/workflows/gitleaks.yml) のコメントを参照）。
 
 ```yaml
 - name: Setup gitleaks
@@ -42,19 +43,19 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 ```
 
 - バージョンを一時的に固定したい場合のみ `with: { version: '8.30.1' }` で上書きする。通常は指定しない
-- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。更新は Renovate (`github-actions` manager) が自動でPRを出す
+- 参照は reusable workflow と同じく **full-length commit SHA でピン留め**すること。呼び出し側の更新は Renovate (`github-actions` manager) が自動でPRを出す
 
 ## composite action（`.github/actions/**`）の検証範囲
 
 composite action は `.github/workflows/**` の外にあるため、ワークフロー向けの lint がそのままでは届かない。本リポジトリでは以下の形で穴を埋めている。
 
-| 検証内容                        | 担当                                                                 | 備考                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）     |
-| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                |
-| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす   |
-| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査するが `continue-on-error: true` のためビルドは落とさない（SARIF 報告のみ） |
-| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                  |
+| 検証内容                        | 担当                                                                 | 備考                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）                                                      |
+| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                                                                 |
+| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす                                                    |
+| セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査する。既定では SARIF の報告のみで、`fail_on_severity` を渡したときだけ検出でジョブを落とす（後述の `zizmor.yml` の節を参照） |
+| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                                                                   |
 
 `actionlint` 本体は composite action のスキーマを検証できない（`action.yml` を渡すと workflow スキーマとして解釈し `"jobs" section is missing` で失敗する）。そのため composite action の YAML スキーマ全体の検証は未カバーであり、上表のとおり `shell:` 必須の 1 点のみを個別に検証している。
 
@@ -118,6 +119,32 @@ jobs:
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
 
+## `zizmor.yml`（ワークフローのセキュリティ監査）
+
+zizmor でリポジトリ全体のワークフローと composite action を監査し、結果を SARIF として code scanning（Security タブ）へアップロードする。
+
+zizmor は `--format sarif` で実行すると、検出があっても終了コードが 0 になる。そのため SARIF の生成だけではジョブは失敗しない。合否は、入力 `fail_on_severity` を渡したときだけ、SARIF のアップロード後に `zizmor --format plain --min-severity <値>` を実行して判定する。
+
+zizmor の版は `zizmor.yml` の `env` で固定し、SARIF の生成と判定で同じ版を使う。新しい版への更新は Renovate が PR を出す。
+
+### 入力
+
+| 入力               | 既定 | 用途                                                                                                                            |
+| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `fail_on_severity` | 空   | `informational` / `low` / `medium` / `high` のいずれか。この深刻度以上の検出があればジョブを失敗させる。空なら SARIF の報告のみ |
+
+既定を空にしているのは、入力を足す前から呼び出していたリポジトリに検出が残るものがあり、既定で落とすとそれらの push が一斉に失敗するためである。既定のままでは、必須チェック `zizmor` が緑でも「zizmor の検出が無い」ことは意味しない。PR で新しく入った検出は、注釈と `Code scanning results` のチェックに出る。このチェックを必須にしていないリポジトリでは、マージは止まらない。
+
+検出を片付けたリポジトリは、スタブで値を渡して赤検知に切り替える。残す検出は、直すか、`.github/zizmor.yml` の `rules.<監査名>.ignore` に理由を添えて登録してから値を渡す。一覧にない値を渡すと zizmor が引数エラー（終了コード 2）で失敗し、判定を飛ばして成功にはならない。
+
+```yaml
+jobs:
+  zizmor:
+    uses: genzouw/ci-workflows/.github/workflows/zizmor.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_severity: low
+```
+
 ## `dependency-review.yml`（新規依存のゲート）
 
 ### `trivy.yml` との役割分担（重複ではない）
@@ -125,11 +152,11 @@ jobs:
 |            | `trivy.yml`                                                | `dependency-review.yml`                 |
 | ---------- | ---------------------------------------------------------- | --------------------------------------- |
 | 走査範囲   | ツリー全体（既存の依存を含む）                             | PR の差分で**追加・更新された依存**のみ |
-| 判定       | `--exit-code 0` で**報告のみ**（SARIF を Security タブへ） | 閾値以上なら**PR を落とす**             |
+| 判定       | 脆弱性は**報告のみ**。misconfig と secret は既定で報告のみ | 閾値以上なら**PR を落とす**             |
 | ライセンス | 見ない                                                     | `deny-licenses` で判定できる            |
 | 目的       | 今あるものの可視化                                         | これから増やすものの遮断                |
 
-`trivy.yml` を報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
+`trivy.yml` の脆弱性検査を報告のみにし、misconfig と secret の検査も既定で報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
 その結果、**脆弱な依存の追加を止める検査は現状ひとつも無い**。本ワークフローがその役割を担う。
 
 GitHub Actions も依存グラフの対象に含まれるため、`package.json` などのマニフェストを持たない
@@ -171,10 +198,57 @@ jobs:
 PR へのサマリーコメント投稿（`comment-summary-in-pr`）は `pull-requests: write` を要するため、
 最小権限を保つ目的で無効にしている。結果は job summary で読む。
 
+## `actionlint.yml`（ワークフロー lint と独自検査）
+
+`actionlint` 本体の lint に加えて、次の 2 つを独自に検査し、違反があれば job を失敗させる。
+
+| 検査（ステップ名）                              | 走査対象                                             | 違反とするもの                                                    |
+| ----------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 「Reject non-SHA action references in `uses:`」 | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照 |
+| 「Reject pull_request_target」                  | `.github/workflows` 配下の YAML                      | `on:` に `pull_request_target` を含むワークフロー                 |
+
+どちらも行単位の文字列検索ではなく、`yq` で YAML を解析して判定する。
+YAML には同じ値の書き方が複数あり（`on: pull_request_target` のような文字列の形、`- { uses: ... }` のようなフロー形式、値を次の行に書く `uses: >-` など）、行単位の検索ではどれかを見逃すため。
+YAML のエイリアス（`*name`）は展開してから判定する。
+YAML として読めないファイルがあれば、違反なしとはせず job を失敗させる。
+
+### `uses:` の判定
+
+`uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ（`parallel:` グループ内を含む）、composite action のステップから読む。
+参照の種類ごとの条件は次のとおり。
+
+| 参照の種類                | 例                                                   | 条件                                                                              |
+| ------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 同じリポジトリのファイル  | `./.github/actions/setup`、`$/.github/actions/setup` | 対象外                                                                            |
+| Docker イメージ           | `docker://alpine:3.20@sha256:<64桁> # 3.20`          | `@sha256:` のダイジェストで終わる。タグだけの参照（`docker://alpine:3.20`）は違反 |
+| Action・reusable workflow | `actions/checkout@<40桁SHA> # v4.2.2`                | 40 桁のコミット SHA で終わる。ref の無い参照（`actions/checkout`）も違反          |
+
+`$/` で始まる参照は、GitHub がワークフロー自身のリポジトリとコミット SHA に解決するため、`./` と同じく対象外とする。
+
+### `pull_request_target` の判定
+
+`on:` はマップ・配列・文字列のどの形でも書けるため、3 つの形すべてで `pull_request_target` を含むかを見る。
+`on:` の外（コメント、ジョブ ID、ブランチ名、`run:` の中など）に現れる文字列は検出しない。
+composite action には `on:` が無いため、`.github/actions` は走査しない。
+
+### 検出ロジックのテスト
+
+検出ロジックは `tests/actionlint.sh` で検証する。
+`actionlint.yml` の 2 つのステップの `run:` を `yq` で取り出し、実行時に生成したフィクスチャに対して実行して、終了コードと検出位置（パス:行）を期待値と突き合わせる。
+`actionlint.yml` 自身のセルフスキャンは本リポジトリの CI 定義しか走査せず、違反を検出する経路を通らないため、別に用意している。
+
+```bash
+bash tests/actionlint.sh
+```
+
+- bash 4.4 以上と `yq`（mikefarah 版）が必要
+- CI では本リポジトリ専用の `actionlint-test.yml` が、`actionlint.yml` かテストを変更したときと、週 1 回（毎週月曜）に実行する。定期実行は、ランナー同梱の `yq` がイメージ更新で変わり、こちらが何も変更していないのに判定が壊れる場合に気づくためのもの
+- 判定を変更するときは、変更内容に対応するケースをフィクスチャに足す。フィクスチャをファイルとして `.github/` 配下に置くとセルフスキャンが違反として検出するため、スクリプト内で生成する
+
 ## `pinact.yml`（Action 参照の cooldown とアノテーション検証）
 
-`actionlint.yml` の「Reject non-SHA action references」は `uses:` が 40 桁 SHA であることしか見ない。
-SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
+`actionlint.yml` の「Reject non-SHA action references」は `uses:` の書式（Action は 40 桁 SHA、Docker イメージは `sha256` ダイジェストでの固定）しか見ない。
+SHA ピン留めを通過したあとに Action の参照に残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
 
 | 穴                 | 具体例                                                                | `pinact.yml` の検査                                            |
 | ------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -183,13 +257,35 @@ SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.ym
 
 ### `actionlint.yml` との役割分担（重複ではない）
 
-|              | `actionlint.yml` の grep               | `pinact.yml`                                                       |
+|              | `actionlint.yml` の独自検査            | `pinact.yml`                                                       |
 | ------------ | -------------------------------------- | ------------------------------------------------------------------ |
-| 検査対象     | `uses:` の**書式**（40 桁 SHA か）     | pin の**中身**（タグとの一致・経過日数）                           |
+| 検査対象     | `uses:` の**書式**（SHA 等で固定か）   | pin の**中身**（タグとの一致・経過日数）                           |
 | ネットワーク | 不要                                   | GitHub API を使う（`GITHUB_TOKEN` はレート制限回避の読み取りのみ） |
 | 位置づけ     | API 制限や障害時も効き続ける即時ゲート | 書式ゲートを通ったものに対する追加検査                             |
 
+`docker://` の参照は `pinact.yml` の検査対象から外している（`--exclude '^docker://'`）。
+`pinact` はダイジェストで固定した `docker://` の参照を `action can't be pinned`（終了コード 2）にするためで、固定の有無は `actionlint.yml` だけが検査する。
+
 `pinact` は実行時に書式チェックも同時に行うが、それは副産物であり、本ワークフローを追加する目的は上表の 2 行である。
+
+### pinact が読めない書き方の拒否
+
+pinact は YAML を解析せず、1 行ずつ正規表現で `uses:` を読む。
+次の書き方は読み飛ばされ、アノテーションの一致も cooldown も検査されないまま成功する。
+`pinact.yml` は pinact の実行前に、外部参照がキーと値を 1 行で書いた形かを検査して、それ以外を失敗させる。
+
+| 書き方                                   | 結果 |
+| ---------------------------------------- | ---- |
+| `- uses: owner/repo@<SHA> # v1.2.3`      | 通る |
+| `- { uses: owner/repo@<SHA> }`           | 失敗 |
+| `uses: >-` / `uses:` の次の行に値を書く  | 失敗 |
+| 値やステップのアンカー（`uses: &a ...`） | 失敗 |
+
+`./` と `$/` で始まる参照、`docker://`、ref（`@`）の無い値は対象外である。
+検査するファイルは `.github/workflows` と `.github/actions` の YAML、およびリポジトリ直下から 3 階層下までの `action.yml` / `action.yaml` である。
+pinact の設定ファイルで `files` を絞っても広げても、この範囲は変わらない。
+`files` を広げて足したファイル（例: `templates/*.yml`）の書き方は、この検査の対象外である。
+判定は `tests/pinact.sh` で検証し、`pinact-test.yml` が CI で実行する。
 
 ### 閾値の設定
 
@@ -226,6 +322,8 @@ SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.ym
 | コード | 意味                                                                             | 対処                                                                                                                       |
 | ------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 1      | SHA でピン留めされていない                                                       | `pinact run` で SHA へ置換する                                                                                             |
+| 1      | `uses:` が 1 行で書かれていない、または YAML を解析できない（pinact の実行前）   | ログに出た行を手で `uses: <値>` の 1 行に直す。解析できない場合は YAML の構文を直す                                        |
+| 1      | 検査対象のパスにタブか改行が含まれる（pinact の実行前）                          | ファイル名かディレクトリ名からタブと改行を取り除く。該当するパスはログに出ない                                             |
 | 2      | 自動修正不可（アノテーションと SHA の不一致、または cooldown 未経過）            | アノテーション不一致なら `pinact run` でコメントを実際の SHA に合わせる。cooldown 未経過なら指定日数が経過してから取り込む |
 | 3      | GitHub API エラー・CLI フラグの不正な組み合わせなど、pinact 自体の予期しない失敗 | ワークフローのログを確認し、pinact 自体の実行エラーに対処する                                                              |
 
@@ -249,6 +347,68 @@ jobs:
     uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@<full-commit-SHA> # vX.Y.Z
     with:
       fail: true
+```
+
+## `hadolint.yml`（Dockerfile lint）
+
+リポジトリ内の全 Dockerfile を hadolint で検査する。
+Dockerfile が無ければ何もせず成功する。
+
+### 入力
+
+| 入力   | 既定    | 用途                                                     |
+| ------ | ------- | -------------------------------------------------------- |
+| `fail` | `false` | `true` にすると、hadolint の指摘があればジョブが失敗する |
+
+名前・型・既定値は `markdownlint.yml` の `fail` にそろえている。
+既定の `false` では、`Run hadolint` ステップに `continue-on-error` が付き、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+`continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
+
+指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
+
+```yaml
+jobs:
+  hadolint:
+    uses: genzouw/ci-workflows/.github/workflows/hadolint.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail: true
+```
+
+## `trivy.yml`（脆弱性・設定ミス・シークレットの fs スキャン）
+
+リポジトリ全体を Trivy で走査し、CRITICAL と HIGH の指摘を SARIF で Security タブへ上げる。
+走査の種類ごとに SARIF の category を分ける。
+
+| 走査の種類            | SARIF の category | 失敗に切り替える入力 |
+| --------------------- | ----------------- | -------------------- |
+| 脆弱性 (vuln)         | `trivy-fs`        | なし（常に報告のみ） |
+| 設定ミス (misconfig)  | `trivy-misconfig` | `fail_on_misconfig`  |
+| シークレット (secret) | `trivy-secret`    | `fail_on_secret`     |
+
+指摘が 0 件でも SARIF を上げる。
+修正済みの指摘の code scanning alert は、既定ブランチで 0 件の SARIF が上がった時点で閉じる。
+
+### 入力
+
+| 入力                | 既定    | 用途                                                        |
+| ------------------- | ------- | ----------------------------------------------------------- |
+| `fail_on_misconfig` | `false` | `true` にすると、設定ミスの指摘があればジョブが失敗する     |
+| `fail_on_secret`    | `false` | `true` にすると、シークレットの指摘があればジョブが失敗する |
+
+既定の `false` では、指摘があってもジョブは成功する。
+その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+ただし PR が新しい CRITICAL / HIGH の指摘を持ち込むと、ジョブが成功しても code scanning の結果チェックは失敗し得る（[GitHub の既定のしきい値](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/triaging-code-scanning-alerts-in-pull-requests)の場合）。
+指摘の判定は Trivy の実行と別のステップで行うため、Trivy 自体の失敗は入力にかかわらずジョブを失敗させる。
+
+指摘を片付けたリポジトリは、スタブで入力を `true` にして赤検知に切り替える。
+
+```yaml
+jobs:
+  trivy:
+    uses: genzouw/ci-workflows/.github/workflows/trivy.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      fail_on_misconfig: true
 ```
 
 ## `typos.yml`（スペルミス検出）
@@ -411,6 +571,8 @@ jobs:
 
 1 が見るのは**式（`${{ ... }}`）の内側に現れる `secrets` コンテキストの参照だけ**である。`run:` 内の Python 標準ライブラリ呼び出し（`secrets.token_hex(8)`）やファイル名（`.secrets.baseline`）のように、式の外にある文字列は対象にしない。複数行にまたがる式、`secrets['NAME']` の添字参照、大文字小文字の違い（`SECRETS.name`）も同じ参照として扱う。添字が動的な参照（`secrets[format(...)]`）は、どの Secret を読むか静的に決まらないため常に違反とする。
 
+2 と 3 も大文字小文字を区別しない。2 は行を識別子（英数字と `_` の並び）に分け、大文字に揃えてから鍵名パターンと照合する。Action の `with:` に小文字で書いた入力名（`anthropic_api_key` / `claude_code_oauth_token`）も、`ANTHROPIC_API_KEY` と同じく検出する。3 はホスト名を大文字小文字を区別せずに照合する（`API.OpenAI.com` も `api.openai.com` と同じく検出する）。
+
 走査対象は、`.github/` 配下の YAML / JSON / JSON5、リポジトリルート直下の Renovate 設定（`renovate.json` / `renovate.json5` / `.renovaterc` / `.renovaterc.json` / `.renovaterc.json5`）、composite action 定義（`action.yml` / `action.yaml`）のみ。ポリシーが禁止しているのは「CI/CD および自動化ワークフローへの組み込み」であり、`AGENTS.md` や README がポリシー解説として鍵名を列挙しているのを誤検知しないための限定である。
 
 ### 検出ロジックのテスト
@@ -432,18 +594,18 @@ bash tests/free-policy.sh
 - リポジトリオーナーへの新規 Secret 発行依頼
 - そのサービスが「無料枠」型かどうかの判定
 
-いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留め強制は `actionlint.yml` と `zizmor` が既にカバー**しているため、本ワークフローでは重複して実装していない。
+いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留めは `actionlint.yml`（「Reject non-SHA action references in `uses:`」）が強制している**ため、本ワークフローでは重複して実装していない（`zizmor.yml` もピン留めされていない参照を検出するが、`fail_on_severity` を渡さない呼び出しでは報告のみで、マージは止めない）。
 
 ### 段階導入と例外
 
 - `enforce`（boolean、既定 `true`）を `false` にすると、違反を検出しても job は成功し `::warning::` のみを出す。新規導入時は `false` で誤検知を観察し、問題がなければ `true`（既定）へ切り替える。警告のみで成功した場合は、ジョブサマリにもその旨を出す
 - ただし、**マーカーでも `allowed_secrets` でも除外できない違反（下の 2 項目: プロバイダ名付きの鍵名・課金可能な API のホスト名を含む行、動的な添字や `secrets` コンテキスト全体の参照）が 1 行でもあれば、`enforce: false` でも job は失敗する**。除外する手段が無い違反は、観察しても「該当の処理を CI から取り除く」以外の結論にならないため。通してしまうと、マーカーで通せなくした行を、スタブに `enforce: false` を 1 行足すだけで通せる。`enforce: false` で観察できるのは、マーカーか `allowed_secrets` で除外できる種類の検出だけである
 - 正当な例外は、対象行に `free-policy: allow <理由>` を含むコメントを書くことで除外する。別ファイルの allowlist ではなく行内マーカー方式にしているのは、例外の追加が必ず差分レビューに現れるようにするため
-- ただし、**プロバイダ名付きの鍵名（`OPENAI_API_KEY` など）か、課金可能な API のホスト名（`api.openai.com` など）を含む行は、マーカーを付けても除外されない**。`AGENTS.md` が名指しで MUST NOT としている鍵を、マーカー 1 つで通せないようにするため（失敗時のログがマーカーを案内するので、制限が無いと CI を通したいエージェントがそのまま足せてしまう）。Secret 名とホスト名は大文字小文字を区別せずに照合する。プロバイダ名は識別子の先頭か `_` の直後から始まる場合だけ合致する。`ALEXA_REFRESH_TOKEN`（`EXA` を名前の途中に含むだけ）のような鍵は、プロバイダ名付きの鍵名として扱わない（検出 2 に出ず、`allowed_secrets` にも指定できる）。一方、`MY_HF_TOKEN` のように接頭辞の後ろに `_` を挟んだ名前はプロバイダ名付きの鍵名として扱う
+- ただし、**プロバイダ名付きの鍵名（`OPENAI_API_KEY` など）か、課金可能な API のホスト名（`api.openai.com` など）を含む行は、マーカーを付けても除外されない**。`AGENTS.md` が名指しで MUST NOT としている鍵を、マーカー 1 つで通せないようにするため（失敗時のログがマーカーを案内するので、制限が無いと CI を通したいエージェントがそのまま足せてしまう）。鍵名・Secret 名・ホスト名は大文字小文字を区別せずに照合する（小文字で書いた `openai_api_key` も `OPENAI_API_KEY` と同じく扱う）。プロバイダ名は識別子の先頭か `_` の直後から始まる場合だけ合致する。`ALEXA_REFRESH_TOKEN`（`EXA` を名前の途中に含むだけ）のような鍵は、プロバイダ名付きの鍵名として扱わない（検出 2 に出ず、`allowed_secrets` にも指定できる）。一方、`MY_HF_TOKEN` のように接頭辞の後ろに `_` を挟んだ名前はプロバイダ名付きの鍵名として扱う
 - 判定は変数名とホスト名だけを見て、値は見ない。ランナー上のローカル LLM（Ollama / llama.cpp）に向ける場合も、`OPENAI_BASE_URL: http://localhost:11434/v1` や `OPENAI_API_KEY: ollama` のようにプロバイダ名付きの変数名を書いた行は、マーカーでも `allowed_secrets` でも除外できない。`run:` の中で別名から詰め替える行（`export OPENAI_BASE_URL="$LLM_BASE_URL"`）も走査対象なので同じく違反になる。ワークフローにはプロバイダ名を含まない変数名（`LLM_BASE_URL` など）だけを書き、クライアントへは引数で渡すか、走査対象外のスクリプト（`.github/` の外に置いたシェルスクリプトなど）の中で設定する
 - 動的な添字（`secrets[format(...)]` など）と `secrets` コンテキスト全体の参照（`toJSON(secrets)`、ワイルドカードで一括参照する `secrets.*`）も、マーカーを付けても除外されない。どの Secret を読むか静的に決まらず、行にプロバイダ名が現れなくてもプロバイダの鍵を読めるため
 - マーカーで除外できるのは、汎用の鍵名パターン（`*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY`）だけに合致する行と、`secrets: inherit`、許可リスト外の Secret 名を静的に書いた `secrets.NAME` 形式の参照である。このうち `secrets: inherit` と、プロバイダの鍵を別名で登録した Secret の参照（`secrets.LLM_CRED` のような名前）は、構文からは中身を判定できないためマーカーで通る。マーカーの追加は差分に現れるので、理由の妥当性はレビューで確認する
-- 同じ Secret を何度も参照するリポジトリでは、`allowed_secrets`（string、既定は空）に許可する名前をカンマ・空白・改行区切りで渡す。指定した名前は検出 1（`secrets.*` 参照）と検出 2（鍵変数名）の両方で除外される。こちらもスタブの差分に現れるため、レビューで可視化される点は行内マーカーと変わらない
+- 同じ Secret を何度も参照するリポジトリでは、`allowed_secrets`（string、既定は空）に許可する名前をカンマ・空白・改行区切りで渡す。指定した名前は、大文字小文字を区別せずに、検出 1（`secrets.*` 参照）と検出 2（鍵変数名）の両方で除外される。こちらもスタブの差分に現れるため、レビューで可視化される点は行内マーカーと変わらない
 - `allowed_secrets` に、検出 2 の鍵名パターンに合致する名前（`OPENAI_API_KEY` などのプロバイダ名付きの名前、`GOOGLE_API_KEY` のような `*_API_KEY` / `*_API_TOKEN` / `*_SECRET_KEY` 形式の名前）を指定すると、設定エラーとして job が失敗する（`enforce: false` でも失敗する）。完全無料ポリシー（本リポジトリの `AGENTS.md` では 1.1）が名指しで MUST NOT としている鍵と未知のプロバイダの鍵を、リポジトリ単位の一括許可で通さないため。例外は名前に `GITHUB` を単語として含み、プロバイダ名付きパターンに合致しないもの（`REVIEWDOG_GITHUB_API_TOKEN` など）で、GitHub 自身の資格情報は課金を伴わないため許可する。プロバイダ名付きかどうかの判定は検出 2 と同じ境界（識別子の先頭か `_` の直後）で行うため、`ALEXA_REFRESH_TOKEN` のようにプロバイダ名を名前の途中に含むだけの名前は指定できる
 
 ```yaml

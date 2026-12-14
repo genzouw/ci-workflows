@@ -1,0 +1,49 @@
+name: pinact-test
+
+# pinact.yml の独自ステップをフィクスチャで検証する (本リポジトリ専用)。
+# 本リポジトリの `uses:` はすべて 1 行で書かれているため、pinact.yml のセルフテストは
+# 違反を検出する経路を通らない。
+#
+# workflow_call は持たない。テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pinact.yml"
+      - ".github/workflows/pinact-test.yml"
+      - "tests/pinact.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/pinact.yml"
+      - ".github/workflows/pinact-test.yml"
+      - "tests/pinact.sh"
+  # 週 1 回の定期実行。ランナー同梱の yq の更新で判定が壊れた場合に気づくため。
+  schedule:
+    # 毎週月曜 07:47 JST (= 日曜 22:47 UTC)
+    - cron: "47 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pinact-test:
+    name: pinact-test (custom check fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run pinact fixture tests
+        run: |
+          set -euo pipefail
+          yq --version
+          bash tests/pinact.sh

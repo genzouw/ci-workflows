@@ -3,6 +3,14 @@ name: zizmor
 on:
   # 他リポジトリの薄いスタブから uses: で呼び出す (トリガー定義はスタブ側)。
   workflow_call:
+    inputs:
+      fail_on_severity:
+        # 既定を空にして、入力を足す前から呼び出していたリポジトリの挙動を変えない
+        # (検出の残るリポジトリがあり、既定で落とすとそれらの push が一斉に失敗するため)。
+        description: "この深刻度以上の検出があればジョブを失敗させる (informational / low / medium / high)。空なら SARIF の報告のみで失敗させない。"
+        type: string
+        required: false
+        default: ""
   push:
     branches: ['**']
   pull_request:
@@ -16,12 +24,10 @@ jobs:
     name: zizmor
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      security-events: write
-      contents: read
-      actions: read
     env:
-      # 版を固定しないと、実行のたびに PyPI の最新を取り込み、公開直後の版が待機期間なしで
+      # 版を固定する。このジョブは検出を合否にするため、実行時の最新版を使うと、
+      # 監査の追加だけで呼び出し元の CI が落ちる。SARIF の生成と判定で同じ版を使う。
+      # また固定しないと、実行のたびに PyPI の最新を取り込み、公開直後の版が待機期間なしで
       # 全呼び出し元の CI に入る (.github/renovate.json の minimumReleaseAge が効かない)。
       # 版は Renovate (.github/renovate.json の customManagers) が更新する。
       # renovate: datasource=pypi depName=zizmor
@@ -29,6 +35,10 @@ jobs:
       # setup-uv は version を渡さないと実行時の最新を入れる。
       # renovate: datasource=github-releases depName=astral-sh/uv
       UV_VERSION: 0.13.12
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,6 +56,8 @@ jobs:
       - name: Install zizmor
         run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --version
 
+      # SARIF 出力では検出があっても終了コードが 0 になるため、合否は下の
+      # 「Fail on zizmor findings」で判定する。ここは報告用の SARIF を作るだけ。
       - name: Run zizmor 🌈
         run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --format sarif . > results.sarif
         env:
@@ -57,3 +69,13 @@ jobs:
         with:
           sarif_file: results.sarif
           category: zizmor
+
+      # SARIF のアップロード後に判定し、失敗するときも Security タブへの報告は残す。
+      # 値の検査は zizmor の --min-severity に任せる (未知の値は終了コード 2 で失敗する)。
+      # workflow_call 以外 (本リポジトリのセルフテスト) では inputs が空になり、実行しない。
+      - name: Fail on zizmor findings
+        if: inputs.fail_on_severity != ''
+        run: uvx --no-build "zizmor@${ZIZMOR_VERSION}" --format plain --min-severity "$FAIL_ON_SEVERITY" .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FAIL_ON_SEVERITY: ${{ inputs.fail_on_severity }}

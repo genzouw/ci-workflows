@@ -3,6 +3,19 @@ name: Trivy Scan
 on:
   # 他リポジトリの薄いスタブから uses: で呼び出す (トリガー定義はスタブ側)。
   workflow_call:
+    inputs:
+      # 既定を false にするのは、指摘の残る既存の呼び出し元の挙動を変えないため。
+      # 指摘は入力の値にかかわらず SARIF として Security タブへ上げる。
+      fail_on_misconfig:
+        description: "設定ミス (misconfig) の指摘 (CRITICAL/HIGH) があればジョブを失敗させるか。false なら報告のみ。"
+        type: boolean
+        required: false
+        default: false
+      fail_on_secret:
+        description: "シークレット (secret) の指摘 (CRITICAL/HIGH) があればジョブを失敗させるか。false なら報告のみ。"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main, master]
   pull_request:
@@ -55,20 +68,110 @@ jobs:
             --exit-code 0 \
             .
 
-      - name: Run Trivy (misconfig & secret)
-        # 既存 Dockerfile の misconfig (root 実行・HEALTHCHECK 欠如等) を片付ける
-        # までは赤検知にしない (exit-code 0 = レポートのみ)。整備完了後に
-        # exit-code 1 へ戻して赤検知に切り替える。
+      # misconfig と secret は、スキャン結果を JSON に 1 度だけ出し、trivy convert で
+      # SARIF (Security タブ用) と table (ログと成否判定用) に変換する。
+      # スキャンの失敗と指摘の検出を別の step に分けるのは、指摘を continue-on-error で
+      # 成功扱いにしても、trivy が動かなかったことまで握りつぶさないため。
+      # JSON と SARIF をワークスペースの外に置くのは、misconfig の JSON に指摘行のソースが
+      # 生の値で入り、ワークスペースを走査する secret の検査が拾ってしまうため。
+      # SARIF への変換にも --exit-code 0 を付けるのは、呼び出し元の trivy.yaml の
+      # exit-code が convert にも効くため。
+      # 4 か所の convert すべてに --severity を付けるのは、省くと呼び出し元の trivy.yaml の
+      # severity が使われ、HIGH などの指摘が SARIF と成否判定から落ちるため。
+      - name: Run Trivy (misconfig)
+        id: misconfig_scan
         run: |
+          set -eu
           trivy fs \
+            --format json \
+            --output "${RUNNER_TEMP}/trivy-misconfig.json" \
             --severity CRITICAL,HIGH \
-            --scanners misconfig,secret \
+            --scanners misconfig \
             --exit-code 0 \
             .
+          trivy convert --severity CRITICAL,HIGH --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-misconfig.sarif" "${RUNNER_TEMP}/trivy-misconfig.json"
 
+      - name: Run Trivy (secret)
+        id: secret_scan
+        run: |
+          set -eu
+          trivy fs \
+            --format json \
+            --output "${RUNNER_TEMP}/trivy-secret.json" \
+            --severity CRITICAL,HIGH \
+            --scanners secret \
+            --exit-code 0 \
+            .
+          trivy convert --severity CRITICAL,HIGH --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-secret.sarif" "${RUNNER_TEMP}/trivy-secret.json"
+
+      # 指摘が 0 件でも上げる。0 件の SARIF を上げると、修正済みのアラートが閉じる。
+      # vuln・misconfig・secret はいずれもツール名が Trivy のため、category を分ける。
       - name: Upload SARIF to GitHub Security
         if: always()
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: 'trivy-fs.sarif'
           category: trivy-fs
+
+      - name: Upload misconfig SARIF to GitHub Security
+        if: always() && steps.misconfig_scan.outcome == 'success'
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ${{ runner.temp }}/trivy-misconfig.sarif
+          category: trivy-misconfig
+
+      - name: Upload secret SARIF to GitHub Security
+        if: always() && steps.secret_scan.outcome == 'success'
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ${{ runner.temp }}/trivy-secret.sarif
+          category: trivy-secret
+
+      # 既定では赤検知にしない。指摘を片付けた呼び出し元は fail_on_* を true にして切り替える。
+      # workflow_call 以外 (本リポジトリのセルフテスト) では inputs が空になり、
+      # !inputs.fail_on_* は true になるため、continue-on-error が効く。
+      - name: Check misconfig findings
+        id: misconfig
+        if: always() && steps.misconfig_scan.outcome == 'success'
+        continue-on-error: ${{ !inputs.fail_on_misconfig }}
+        run: trivy convert --severity CRITICAL,HIGH --format table --exit-code 1 "${RUNNER_TEMP}/trivy-misconfig.json"
+
+      - name: Check secret findings
+        id: secret
+        if: always() && steps.secret_scan.outcome == 'success'
+        continue-on-error: ${{ !inputs.fail_on_secret }}
+        run: trivy convert --severity CRITICAL,HIGH --format table --exit-code 1 "${RUNNER_TEMP}/trivy-secret.json"
+
+      # continue-on-error で握りつぶした指摘を、ログを開かなくても見えるようにする。
+      # 握りつぶした step の outcome は failure のまま残るので、それで判定する。
+      - name: Report Trivy findings
+        if: always() && (steps.misconfig.outcome == 'failure' || steps.secret.outcome == 'failure')
+        env:
+          MISCONFIG_OUTCOME: ${{ steps.misconfig.outcome }}
+          SECRET_OUTCOME: ${{ steps.secret.outcome }}
+          # セルフテストでは inputs が空になり、空文字が入る。
+          FAIL_ON_MISCONFIG: ${{ inputs.fail_on_misconfig }}
+          FAIL_ON_SECRET: ${{ inputs.fail_on_secret }}
+        run: |
+          set -eu
+          report() {
+            local scanner="$1" fail="$2" input="$3" result
+            if [ "${fail}" = "true" ]; then
+              result="${input}: true のため、このジョブは失敗します。"
+            else
+              result="${input} が false のため、このジョブは成功扱いです。指摘を片付けたら ${input}: true で赤検知に切り替えられます。"
+            fi
+            echo "::warning title=trivy ${scanner}::Trivy が ${scanner} の指摘 (CRITICAL/HIGH) を検出しました。Security タブか Check ${scanner} findings のログを確認してください。"
+            {
+              echo "### :warning: Trivy が ${scanner} の指摘 (CRITICAL/HIGH) を検出しました"
+              echo
+              echo "${result}指摘は Security タブ (category: trivy-${scanner}) と \`Check ${scanner} findings\` のログにあります。"
+              echo
+            } >> "${GITHUB_STEP_SUMMARY}"
+          }
+          if [ "${MISCONFIG_OUTCOME}" = "failure" ]; then
+            report misconfig "${FAIL_ON_MISCONFIG}" fail_on_misconfig
+          fi
+          if [ "${SECRET_OUTCOME}" = "failure" ]; then
+            report secret "${FAIL_ON_SECRET}" fail_on_secret
+          fi

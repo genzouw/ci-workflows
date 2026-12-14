@@ -3,6 +3,14 @@ name: hadolint
 on:
   # 他リポジトリの薄いスタブから uses: で呼び出す (トリガー定義はスタブ側)。
   workflow_call:
+    inputs:
+      fail:
+        # markdownlint.yml の fail と同じ名前・型・既定値にそろえる。
+        # 既定を false にするのは、指摘の残る既存の呼び出し元の挙動を変えないため。
+        description: "指摘の検出時にジョブを失敗させるか。false なら Run hadolint の失敗を continue-on-error で成功扱いにする (既存 Dockerfile の指摘を片付けるまでの猶予用)。"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main, master]
     paths:
@@ -74,11 +82,12 @@ jobs:
 
       - name: Run hadolint
         id: lint
-        # 既存 Dockerfile の DL3008/DL3018 等の指摘を片付けるまでは赤検知にしない。
-        # 整備完了後に continue-on-error を外して赤検知に切り替える。
+        # 既定では赤検知にしない。指摘を片付けた呼び出し元は fail: true で赤検知に切り替える。
+        # workflow_call 以外 (本リポジトリのセルフテスト) では inputs が空になり、
+        # !inputs.fail は true になるため、continue-on-error が効く。
         # ジョブではなくこの step に付けているのは、Install hadolint の失敗まで
         # 握りつぶすと、hadolint が実行されなくなっても誰も気づけないため。
-        continue-on-error: true
+        continue-on-error: ${{ !inputs.fail }}
         run: |
           set -eu
           # リポジトリ内の全 Dockerfile を対象に lint する。
@@ -94,11 +103,19 @@ jobs:
       # 握りつぶした step の outcome は failure のまま残るので、それで判定する。
       - name: Report hadolint findings
         if: always() && steps.lint.outcome == 'failure'
+        env:
+          # セルフテストでは inputs が空になり、空文字が入る。
+          FAIL: ${{ inputs.fail }}
         run: |
           set -eu
           echo "::warning title=hadolint::hadolint (${HADOLINT_VERSION}) が指摘を検出したか、実行に失敗しました。Run hadolint のログを確認してください。"
+          if [ "${FAIL}" = "true" ]; then
+            result="fail: true のため、このジョブは失敗します。"
+          else
+            result="このジョブは Run hadolint が失敗しても成功扱いです (continue-on-error)。指摘を片付けたら fail: true で赤検知に切り替えられます。"
+          fi
           {
             echo "### :warning: hadolint (${HADOLINT_VERSION}) が指摘を検出したか、実行に失敗しました"
             echo
-            echo "このジョブは Run hadolint が失敗しても成功扱いです (continue-on-error)。詳細は \`Run hadolint\` のログにあります。"
+            echo "${result}詳細は \`Run hadolint\` のログにあります。"
           } >> "${GITHUB_STEP_SUMMARY}"
