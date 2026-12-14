@@ -49,13 +49,13 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 
 composite action は `.github/workflows/**` の外にあるため、ワークフロー向けの lint がそのままでは届かない。本リポジトリでは以下の形で穴を埋めている。
 
-| 検証内容                        | 担当                                                                 | 備考                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）     |
-| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                |
-| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす   |
+| 検証内容                        | 担当                                                                 | 備考                                                                                                                                             |
+| ------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `uses:` の SHA ピン留め強制     | `actionlint.yml`「Reject non-SHA action references in `uses:`」      | 走査対象は `.github/workflows` と `.github/actions`（後者はディレクトリが存在する場合のみ）                                                      |
+| `run:` ブロックの shell lint    | `shellcheck.yml`「Run shellcheck on composite action `run:` blocks」 | `run:` を抽出し、GitHub Actions の式を固定トークンへ置換して `shellcheck` に渡す                                                                 |
+| `run:` ステップの `shell:` 必須 | 同上                                                                 | composite action では `shell:` が必須で、欠落すると実行時にクラッシュするため lint 時に落とす                                                    |
 | セキュリティ監査                | `zizmor.yml`                                                         | リポジトリ全体を走査する。既定では SARIF の報告のみで、`fail_on_severity` を渡したときだけ検出でジョブを落とす（後述の `zizmor.yml` の節を参照） |
-| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                  |
+| 完全無料ポリシー                | `free-policy.yml`                                                    | 走査対象に `action.yml` / `action.yaml` を含む                                                                                                   |
 
 `actionlint` 本体は composite action のスキーマを検証できない（`action.yml` を渡すと workflow スキーマとして解釈し `"jobs" section is missing` で失敗する）。そのため composite action の YAML スキーマ全体の検証は未カバーであり、上表のとおり `shell:` 必須の 1 点のみを個別に検証している。
 
@@ -129,8 +129,8 @@ zizmor の版は `zizmor.yml` の `env` で固定し、SARIF の生成と判定�
 
 ### 入力
 
-| 入力               | 既定 | 用途                                                                                                                               |
-| ------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 入力               | 既定 | 用途                                                                                                                            |
+| ------------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `fail_on_severity` | 空   | `informational` / `low` / `medium` / `high` のいずれか。この深刻度以上の検出があればジョブを失敗させる。空なら SARIF の報告のみ |
 
 既定を空にしているのは、入力を足す前から呼び出していたリポジトリに検出が残るものがあり、既定で落とすとそれらの push が一斉に失敗するためである。既定のままでは、必須チェック `zizmor` が緑でも「zizmor の検出が無い」ことは意味しない。PR で新しく入った検出は、注釈と `Code scanning results` のチェックに出る。このチェックを必須にしていないリポジトリでは、マージは止まらない。
@@ -198,10 +198,57 @@ jobs:
 PR へのサマリーコメント投稿（`comment-summary-in-pr`）は `pull-requests: write` を要するため、
 最小権限を保つ目的で無効にしている。結果は job summary で読む。
 
+## `actionlint.yml`（ワークフロー lint と独自検査）
+
+`actionlint` 本体の lint に加えて、次の 2 つを独自に検査し、違反があれば job を失敗させる。
+
+| 検査（ステップ名）                              | 走査対象                                             | 違反とするもの                                                    |
+| ----------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 「Reject non-SHA action references in `uses:`」 | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照 |
+| 「Reject pull_request_target」                  | `.github/workflows` 配下の YAML                      | `on:` に `pull_request_target` を含むワークフロー                 |
+
+どちらも行単位の文字列検索ではなく、`yq` で YAML を解析して判定する。
+YAML には同じ値の書き方が複数あり（`on: pull_request_target` のような文字列の形、`- { uses: ... }` のようなフロー形式、値を次の行に書く `uses: >-` など）、行単位の検索ではどれかを見逃すため。
+YAML のエイリアス（`*name`）は展開してから判定する。
+YAML として読めないファイルがあれば、違反なしとはせず job を失敗させる。
+
+### `uses:` の判定
+
+`uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ（`parallel:` グループ内を含む）、composite action のステップから読む。
+参照の種類ごとの条件は次のとおり。
+
+| 参照の種類                | 例                                                   | 条件                                                                              |
+| ------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 同じリポジトリのファイル  | `./.github/actions/setup`、`$/.github/actions/setup` | 対象外                                                                            |
+| Docker イメージ           | `docker://alpine:3.20@sha256:<64桁> # 3.20`          | `@sha256:` のダイジェストで終わる。タグだけの参照（`docker://alpine:3.20`）は違反 |
+| Action・reusable workflow | `actions/checkout@<40桁SHA> # v4.2.2`                | 40 桁のコミット SHA で終わる。ref の無い参照（`actions/checkout`）も違反          |
+
+`$/` で始まる参照は、GitHub がワークフロー自身のリポジトリとコミット SHA に解決するため、`./` と同じく対象外とする。
+
+### `pull_request_target` の判定
+
+`on:` はマップ・配列・文字列のどの形でも書けるため、3 つの形すべてで `pull_request_target` を含むかを見る。
+`on:` の外（コメント、ジョブ ID、ブランチ名、`run:` の中など）に現れる文字列は検出しない。
+composite action には `on:` が無いため、`.github/actions` は走査しない。
+
+### 検出ロジックのテスト
+
+検出ロジックは `tests/actionlint.sh` で検証する。
+`actionlint.yml` の 2 つのステップの `run:` を `yq` で取り出し、実行時に生成したフィクスチャに対して実行して、終了コードと検出位置（パス:行）を期待値と突き合わせる。
+`actionlint.yml` 自身のセルフスキャンは本リポジトリの CI 定義しか走査せず、違反を検出する経路を通らないため、別に用意している。
+
+```bash
+bash tests/actionlint.sh
+```
+
+- bash 4.4 以上と `yq`（mikefarah 版）が必要
+- CI では本リポジトリ専用の `actionlint-test.yml` が、`actionlint.yml` かテストを変更したときと、週 1 回（毎週月曜）に実行する。定期実行は、ランナー同梱の `yq` がイメージ更新で変わり、こちらが何も変更していないのに判定が壊れる場合に気づくためのもの
+- 判定を変更するときは、変更内容に対応するケースをフィクスチャに足す。フィクスチャをファイルとして `.github/` 配下に置くとセルフスキャンが違反として検出するため、スクリプト内で生成する
+
 ## `pinact.yml`（Action 参照の cooldown とアノテーション検証）
 
-`actionlint.yml` の「Reject non-SHA action references」は `uses:` が 40 桁 SHA であることしか見ない。
-SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
+`actionlint.yml` の「Reject non-SHA action references」は `uses:` の書式（Action は 40 桁 SHA、Docker イメージは `sha256` ダイジェストでの固定）しか見ない。
+SHA ピン留めを通過したあとに Action の参照に残る次の 2 つの穴を、`pinact.yml` が GitHub API 経由で塞ぐ。
 
 | 穴                 | 具体例                                                                | `pinact.yml` の検査                                            |
 | ------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -210,11 +257,14 @@ SHA ピン留めを通過したあとに残る次の 2 つの穴を、`pinact.ym
 
 ### `actionlint.yml` との役割分担（重複ではない）
 
-|              | `actionlint.yml` の grep               | `pinact.yml`                                                       |
+|              | `actionlint.yml` の独自検査            | `pinact.yml`                                                       |
 | ------------ | -------------------------------------- | ------------------------------------------------------------------ |
-| 検査対象     | `uses:` の**書式**（40 桁 SHA か）     | pin の**中身**（タグとの一致・経過日数）                           |
+| 検査対象     | `uses:` の**書式**（SHA 等で固定か）   | pin の**中身**（タグとの一致・経過日数）                           |
 | ネットワーク | 不要                                   | GitHub API を使う（`GITHUB_TOKEN` はレート制限回避の読み取りのみ） |
 | 位置づけ     | API 制限や障害時も効き続ける即時ゲート | 書式ゲートを通ったものに対する追加検査                             |
+
+`docker://` の参照は `pinact.yml` の検査対象から外している（`--exclude '^docker://'`）。
+`pinact` はダイジェストで固定した `docker://` の参照を `action can't be pinned`（終了コード 2）にするためで、固定の有無は `actionlint.yml` だけが検査する。
 
 `pinact` は実行時に書式チェックも同時に行うが、それは副産物であり、本ワークフローを追加する目的は上表の 2 行である。
 
@@ -523,7 +573,7 @@ bash tests/free-policy.sh
 - リポジトリオーナーへの新規 Secret 発行依頼
 - そのサービスが「無料枠」型かどうかの判定
 
-いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留め強制は `actionlint.yml` が既にカバー**しているため、本ワークフローでは重複して実装していない（`zizmor` もピン留めされていない参照を検出するが、`fail_on_severity` を渡さない呼び出しでは報告のみで、マージは止めない）。
+いずれも意味的な判断が必要で、CI では誤検知・見逃しの両方が避けられないため実装しない。なお **Action の SHA ピン留めは `actionlint.yml`（「Reject non-SHA action references in `uses:`」）が強制している**ため、本ワークフローでは重複して実装していない（`zizmor.yml` もピン留めされていない参照を検出するが、`fail_on_severity` を渡さない呼び出しでは報告のみで、マージは止めない）。
 
 ### 段階導入と例外
 

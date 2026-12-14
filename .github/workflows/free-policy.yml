@@ -14,8 +14,9 @@ name: free-policy
 #   - オーナーへの新規 Secret 発行依頼
 #   - 「無料枠」型サービスかどうかの判定
 #
-# SHA ピン留めの強制は actionlint.yml で既にカバーしているため、
-# 重複を避けて本ワークフローでは扱わない。
+# SHA ピン留めは actionlint.yml が強制しているため、重複を避けて本ワークフローでは
+# 扱わない。zizmor.yml は fail_on_severity を渡さない呼び出しでは報告だけで
+# PR を落とさない。
 #
 # 違反時のメッセージには AGENTS.md の章番号を書かない。章番号は呼び出し元の
 # リポジトリごとに異なり (本リポジトリでは 1 章だが、4 章に置くリポジトリもある)、
@@ -93,8 +94,7 @@ jobs:
           # 本ワークフロー自身も走査対象に含める。検出パターンの定義を含む
           # ファイルをパスで除外すると、呼び出し側リポジトリの同名スタブも
           # 除外されて盲点になるため、self-match は検出パターン側で回避する
-          # (`secret[s]` のように文字クラスへ分解する。actionlint.yml の
-          # `u[s]es` / `pull_request_targ[e]t` と同じ手法)。
+          # (`secret[s]` のように文字クラスへ分解する)。
           mapfile -t targets < <(
             git ls-files -- \
               '.github/*.yml' '.github/*.yaml' '.github/*.json' '.github/*.json5' \
