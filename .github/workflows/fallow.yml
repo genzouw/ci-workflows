@@ -76,6 +76,14 @@ jobs:
     name: fallow (changed-file quality gate)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # CLI は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が
+      # 再現性を保つ唯一の手段になる。この既定値が単一の信頼できる情報源 (SSoT)。
+      # 版は Renovate (.github/renovate.json の customManagers) が更新し、
+      # minimumReleaseAge (公開から 3 日) もそこで効く。
+      # inputs.version は job の env から参照できないため、上書きは各 step の env で行う。
+      # renovate: datasource=npm depName=fallow
+      FALLOW_DEFAULT_VERSION: 3.26.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,6 +111,16 @@ jobs:
           fi
           echo "解析対象候補: ${#sources[@]} ファイル"
           echo 'found=true' >> "$GITHUB_OUTPUT"
+
+      # 本リポジトリには TS/JS のソースが無く、取得から audit までがスキップされる。
+      # そのままでは Renovate の版の更新 PR で取得に失敗しても CI が緑になるため、
+      # 本リポジトリのセルフテストでだけ既定の版を取得できることを確かめる。
+      # (workflow_call では github.repository は呼び出し元を指すため、呼び出し元では動かない)
+      - name: Verify fallow CLI (self-test)
+        if: github.repository == 'genzouw/ci-workflows' && steps.detect.outputs.found != 'true'
+        run: |
+          set -euo pipefail
+          npx --yes --ignore-scripts "fallow@${FALLOW_DEFAULT_VERSION}" --version
 
       - name: Install dependencies
         if: steps.detect.outputs.found == 'true'
@@ -175,16 +193,8 @@ jobs:
       - name: Audit changed files
         if: steps.detect.outputs.found == 'true'
         env:
-          # CLI は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が
-          # 再現性を保つ唯一の手段になる。この既定値が単一の信頼できる情報源 (SSoT)。
-          # npm ecosystem のマニフェストではないため Renovate の更新対象外で、
-          # 更新は手動で行う。手動更新のときに守ること:
-          #   1. 公開から 3 日を越えたバージョンだけを選ぶ。本リポジトリは
-          #      .github/renovate.json の minimumReleaseAge と .pinact.yaml の
-          #      min_age.value で「公開直後の上流を取り込まない」を 3 日と定めているが、
-          #      ここは env: の文字列なのでどちらの機械的検査も届かない。守れるのは人の目だけ。
-          #   2. README の「入力」表と「CLI バージョンの更新は手動」節も併せて直す。
-          FALLOW_VERSION: ${{ inputs.version || '3.26.0' }}
+          # 既定値は job の env の FALLOW_DEFAULT_VERSION が持つ。
+          FALLOW_VERSION: ${{ inputs.version || env.FALLOW_DEFAULT_VERSION }}
           # ${{ }} を run: に直接展開せず env 経由で渡す (template injection 対策)。
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           # 明示的に false を渡されたときだけ報告のみに落とし、それ以外は落とす側へ倒す。

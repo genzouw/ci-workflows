@@ -65,7 +65,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 
 `shellcheck.yml` はランナー同梱の shellcheck を使わず、公式リリースのバイナリを SHA256 検証つきで取得して使う。同梱版は版が固定されず、呼び出し側の pre-commit フックと版がずれると新しい検査をすり抜けるため。
 
-既定の版と SHA256 は `shellcheck.yml` の「Install shellcheck」ステップの `env` が持つ（README に版のリテラルは書かない）。SHA256 を直書きしているため Renovate の更新対象外で、更新は手動で行う。呼び出し側で版を変える場合は、`shellcheck_version` と `shellcheck_sha256` を組で指定する（片方だけの指定はエラーにする）。
+既定の版と SHA256 は `shellcheck.yml` の「Install shellcheck」ステップの `env` が持つ（README に版のリテラルは書かない）。SHA256 を直書きしているため Renovate の更新対象外で、更新は手動で行う。`actionlint.yml` も `run:` の検査用に同じ版と SHA256 で shellcheck を取得しているため、版を上げるときは両方を直す。呼び出し側で版を変える場合は、`shellcheck_version` と `shellcheck_sha256` を組で指定する（片方だけの指定はエラーにする）。
 
 ```yaml
 jobs:
@@ -720,10 +720,10 @@ jobs:
 
 | 入力             | 既定   | 用途                                                                                    |
 | ---------------- | ------ | --------------------------------------------------------------------------------------- |
-| `version`        | `""`   | fallow CLI のバージョン。空なら本ワークフロー側の既定値（`FALLOW_VERSION`、SSoT）を使う |
+| `version`        | `""`   | fallow CLI のバージョン。空なら本ワークフロー側の既定値（`FALLOW_DEFAULT_VERSION`、SSoT）を使う |
 | `fail_on_issues` | `true` | `false` にすると指摘があっても job は成功する（段階導入用）                             |
 
-`version` 入力そのものの既定値は空文字で、実際に使われるバージョンは `.github/workflows/fallow.yml` の `FALLOW_VERSION` が持つ。**バージョンのリテラルをこの表に書かない**のは、手動更新（Renovate の対象外）で片方だけ直り README が古い値を指し続けるのを避けるため。現在の値は [`fallow.yml` の `FALLOW_VERSION`](.github/workflows/fallow.yml) を参照すること。
+`version` 入力そのものの既定値は空文字で、実際に使われるバージョンは `.github/workflows/fallow.yml` の job の `env` にある `FALLOW_DEFAULT_VERSION` が持つ。**バージョンのリテラルをこの表に書かない**のは、Renovate が更新するのはワークフロー側だけで、README が古い値を指し続けるのを避けるため。現在の値は [`fallow.yml` の `FALLOW_DEFAULT_VERSION`](.github/workflows/fallow.yml) を参照すること。
 
 ### 公式 Action（`fallow-rs/fallow`）を使わない理由
 
@@ -772,16 +772,15 @@ Action を使うには対象全リポジトリの許可リスト変更が必要�
 
 どちらの形式もログベースの workflow command / job summary なので、**write 権限を持たない fork PR でも描画される**（`permissions: contents: read` のまま使える）。描画の失敗は `|| true` で握りつぶし、判定結果（audit の終了コード）には影響させない。
 
-### CLI バージョンの更新は手動
+### CLI バージョンの更新は Renovate が行う
 
-CLI は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が再現性を保つ唯一の手段になる。そのため本ワークフローの `version` 入力の既定値を単一の信頼できる情報源 (SSoT) とする。
+CLI は npm 経由で取得されるため SHA ピン留めができず、バージョン固定が再現性を保つ唯一の手段になる。そのため job の `env` の `FALLOW_DEFAULT_VERSION` を単一の信頼できる情報源 (SSoT) とする。
 
-**`package.json` などのマニフェストではないため Renovate の更新対象外**であり、更新は手動で行う（`gitleaks` のバージョンを composite action の `inputs.version` 既定値で一元管理しているのと同じ運用）。
+`FALLOW_DEFAULT_VERSION` の直前には `# renovate: datasource=npm depName=fallow` の注釈があり、`.github/renovate.json` の `customManagers` が更新 PR を出す。`minimumReleaseAge`（公開から 3 日）もこの PR に効く。
 
-手動更新のときは次の 2 点を守る。
+本リポジトリには TS/JS のソースが無く、取得から audit までがスキップされる。それでは版の更新 PR で取得に失敗しても CI が緑になるため、本リポジトリのセルフテストでだけ「Verify fallow CLI (self-test)」が既定の版を取得して `--version` を実行する。
 
-- **公開から 3 日を越えたバージョンだけを選ぶ。** 本リポジトリは `.github/renovate.json` の `minimumReleaseAge` と `.pinact.yaml` の `min_age.value` で「公開直後の上流を取り込まない」を 3 日と定めているが、`FALLOW_VERSION` は `env:` の文字列なので Renovate の `minimumReleaseAge` も pinact の `min_age` も届かない。機械が検査しない経路なので、人の目で守る
-- **README の「入力」表の記述も併せて直す。**
+ただしこの確認は取得までで、`audit` や `report --from` の引数・終了コードの変化は検出できない。更新 PR は、TS/JS を持つ呼び出し元で試してからマージする。
 
 また、外部バイナリを取る既存 6 経路（`actionlint.yml` / `hadolint.yml` / `lychee.yml` / `pinact.yml` / `trivy.yml` / `.github/actions/setup-gitleaks/action.yml`）は `.sha256` を併せて取得して `sha256sum -c` で照合しているが、**npm レジストリ経由で取る fallow と `renovate-config-validator.yml` はこの照合を持たない**。npm レジストリ経由の取得にはリリースごとの公開チェックサムが無いためで、fallow は代わりに npm レジストリの整合性と fallow 自身のバイナリ署名検証（`fallow --version` が `verified: yes ... signed` を出す）に委ねている。任意コード実行の面は `npx --yes --ignore-scripts` で `postinstall` を実行しないことで抑えている（renovate 側は「`renovate-config-validator.yml`」節の「仕様」を参照）。
 
@@ -821,12 +820,12 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 
 | 項目               | 内容                                                                                                                                                                 |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| バージョン         | 既定値は workflow の `RENOVATE_VERSION`（`inputs.version` で上書き可）。SHA ピンできない npm 経由の取得のため、この既定値が単一の信頼できる情報源                    |
+| バージョン         | 既定値は workflow の job の `env` にある `RENOVATE_DEFAULT_VERSION`（`inputs.version` で上書き可）。SHA ピンできない npm 経由の取得のため、この既定値が単一の信頼できる情報源 |
 | 判定               | `--strict`。非推奨オプションなどの警告も失敗にする                                                                                                                   |
-| Node.js            | 24 を `actions/setup-node` で入れる（renovate 44 系の engines が `^24.11.0`）                                                                                        |
+| Node.js            | 24 を `actions/setup-node` で入れる（検証対象の renovate の engines に合わせる）                                                                                     |
 | install スクリプト | `--ignore-scripts` で実行しない。ただし RE2 で正規表現（`matchStrings` など）を検証するため、`re2` だけ `npm rebuild` で有効化する。RE2 を読み込めなければ失敗にする |
 
-- バージョンの更新は**手動**（`env:` の文字列は Renovate の更新対象外）。公開から 3 日を越えたバージョンだけを選ぶこと（`.github/renovate.json` の `minimumReleaseAge` と `.pinact.yaml` の `min_age` に揃える）。バージョンは workflow の `RENOVATE_VERSION` にだけ書く（README には数値を書かない）
+- バージョンの更新は Renovate が行う（`RENOVATE_DEFAULT_VERSION` の直前の `# renovate: datasource=npm depName=renovate` の注釈を `.github/renovate.json` の `customManagers` が拾う。`minimumReleaseAge` もこの PR に効く）。バージョンは workflow の `RENOVATE_DEFAULT_VERSION` にだけ書く（README には数値を書かない）
 - 検出したファイルだけを引数に渡し、`--no-global` で repo config として検証する。`--no-global` が無いと global config として検証され、repo config に対して誤検知する。引数を渡さないと `package.json` 内の `renovate` キーまで検証対象になり、上記の対象外の方針と食い違うため
 - 取得物の照合は npm レジストリの整合性（`npm install` が照合する `integrity`）に委ねており、`.sha256` の照合は無い（fallow と同じく、npm 経由の取得にはリリースごとの公開チェックサムが無いため）。任意コード実行の面は `--ignore-scripts` で抑え、install スクリプトを実行するのは `npm rebuild` で有効化する `re2` だけに限っている
 
