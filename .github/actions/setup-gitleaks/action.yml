@@ -10,8 +10,9 @@ description: 'gitleaks の公式リリースバイナリをチェックサム検
 #
 # そこでインストール手順とバージョンの既定値をこの composite action に集約し、
 # 利用側は `uses: genzouw/ci-workflows/.github/actions/setup-gitleaks@<sha>` で参照する。
-# SHA 参照は Renovate (github-actions manager) の更新対象に載るため、
-# バージョン同期が「手で揃える運用」ではなく構造で保証される。
+# 呼び出し側の SHA 参照は Renovate (github-actions manager) の更新対象に載るため、
+# バージョンは追従する。ただし本リポジトリの gitleaks.yml の参照は Renovate の対象外で、
+# 手動で更新する (手順は gitleaks.yml のコメントを参照)。
 inputs:
   version:
     description: 'インストールする gitleaks のバージョン (先頭の v は付けない)。省略時は単一の信頼できる情報源としてここで定義された既定値を使う'
