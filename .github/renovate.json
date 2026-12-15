@@ -1,9 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "dependencyDashboard": false,
   "extends": [
     "config:recommended",
-    "helpers:pinGitHubActionDigests"
+    "helpers:pinGitHubActionDigests",
+    ":disableDependencyDashboard"
   ],
   "semanticCommits": "enabled",
   "semanticCommitScope": "deps",
@@ -80,22 +80,6 @@
       ],
       "matchPackageNames": [
         "DavidAnson/markdownlint-cli2-action"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "enabled": false
-    },
-    {
-      "description": [
-        "renovate-config-validator.yml の Node.js は、検証対象の renovate の engines に合わせている。",
-        "engines が次の major を含む renovate へ上げるまで、node の major 更新を止める。"
-      ],
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchDepNames": [
-        "node"
       ],
       "matchUpdateTypes": [
         "major"
