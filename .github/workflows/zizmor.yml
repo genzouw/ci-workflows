@@ -34,7 +34,7 @@ jobs:
       ZIZMOR_VERSION: 1.33.1
       # setup-uv は version を渡さないと実行時の最新を入れる。
       # renovate: datasource=github-releases depName=astral-sh/uv
-      UV_VERSION: 0.13.14
+      UV_VERSION: 0.13.15
     permissions:
       security-events: write
       contents: read
