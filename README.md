@@ -858,6 +858,8 @@ on:
       - '.github/renovate.json*'
       - '.gitlab/renovate.json*'
       - '.renovaterc*'
+      # 参照する SHA だけを更新する PR でも検証する
+      - '.github/workflows/renovate-config-validator.yml'
 
 concurrency:
   group: renovate-config-${{ github.ref }}
