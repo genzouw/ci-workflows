@@ -119,6 +119,31 @@ jobs:
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
 
+## `gitleaks.yml`（シークレット漏洩スキャン）
+
+`git log` はマージコミットの差分を既定では出力しないため、コンフリクトの解消などマージコミットだけで加えた秘密は `--all` の指定では検出できない。
+そこで、親の数で 2 回に分けて走査し、検出結果を 1 つの SARIF にまとめてアップロードする。
+
+| 対象のコミット | `--log-opts` の指定                                | 走査する差分                   |
+| -------------- | -------------------------------------------------- | ------------------------------ |
+| 親が 2 つ以下  | `--all --max-parents=2 --diff-merges=remerge`      | マージは自動マージの結果との差 |
+| 親が 3 つ以上  | `--all --min-parents=3 --diff-merges=first-parent` | 第 1 親との差                  |
+
+gitleaks は内部の `git log` が失敗すると走査を打ち切るが、終了コードは 0 のままになる。ログに `ERR [git]` があればジョブを失敗させる。
+
+次の制限がある。
+
+- コンフリクトしたマージコミットで検出すると、ファイルのパスが `b/<パス>` になる。`.gitleaksignore` にはログに出たフィンガープリントをそのまま書く。`.gitleaks.toml` の `paths` を `^` で始めている場合は、このパスに一致しない
+- 3 親以上のマージは、取り込んだブランチの秘密をマージコミット側でも検出する
+
+走査のステップは `tests/gitleaks.sh` で検証する。
+
+```bash
+bash tests/gitleaks.sh
+```
+
+- `gitleaks` / `jq` / `yq`（mikefarah 版）が必要
+
 ## `zizmor.yml`（ワークフローのセキュリティ監査）
 
 zizmor でリポジトリ全体のワークフローと composite action を監査し、結果を SARIF として code scanning（Security タブ）へアップロードする。
