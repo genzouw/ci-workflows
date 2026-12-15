@@ -1,7 +1,9 @@
 name: fallow
 
-# TypeScript / JavaScript の「その PR が変更したファイル」だけを見て、未使用コード・
+# TypeScript / JavaScript の「その PR が変更したファイル」を中心に、未使用コード・
 # 重複・複雑度を判定する品質ゲート。
+# 変更によって新たに生じた未使用ファイル・未使用 export は、変更ファイルの外も対象になる
+# (例: ある export の最後の import を消すと、定義側のファイルを触っていなくても指摘する)。
 #
 # 既存の lint との違い:
 #   - typos.yml / markdownlint.yml は綴りと Markdown の構造しか見ない
@@ -14,9 +16,9 @@ name: fallow
 #   導入時点の実測で、対象リポジトリはいずれも既存コードに指摘を持っている
 #   (hyakuninissyu: dead-code 75 件 / toique: dead-code 12 + 重複 16 / monopo: 複雑度 33)。
 #   フルスキャンを赤検知にすると、その PR と無関係な負債で全 PR が落ちて機能しない。
-#   audit は判定対象を「変更ファイル」かつ「その変更で新たに導入された指摘」(既定の
-#   --gate new-only) に限定するため、既存の負債を無視して「これから増えるもの」だけを
-#   止められる。dependency-review.yml と同じ思想で、trivy.yml (脆弱性は報告のみ) と対になる。
+#   audit は判定対象を「その変更で新たに導入された指摘」(既定の --gate new-only) に
+#   限定し、見る範囲も変更ファイルが原則 (例外は冒頭の未使用ファイル・未使用 export) の
+#   ため、既存の負債を無視して「これから増えるもの」だけを止められる。dependency-review.yml と同じ思想で、trivy.yml (脆弱性は報告のみ) と対になる。
 #
 # なぜ公式 Action (fallow-rs/fallow) を使わず CLI を直接実行するのか:
 #   本リポジトリと配布先リポジトリはいずれも Actions の許可リストが "selected"
@@ -83,7 +85,7 @@ jobs:
       # minimumReleaseAge (公開から 3 日) もそこで効く。
       # inputs.version は job の env から参照できないため、上書きは各 step の env で行う。
       # renovate: datasource=npm depName=fallow
-      FALLOW_DEFAULT_VERSION: 3.26.0
+      FALLOW_DEFAULT_VERSION: 3.57.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
