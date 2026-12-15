@@ -1,0 +1,61 @@
+name: gitleaks-test
+
+# gitleaks.yml の走査 (マージコミットの差分の走査と git log の失敗の検知) を
+# フィクスチャで検証する (本リポジトリ専用)。
+#
+# gitleaks.yml のセルフスキャンは秘密の無い本リポジトリの履歴しか走査せず、検出する
+# 経路が一度も実行されない。gitleaks や git の版が変わって検出できなくなっても
+# job は緑のままなので、tests/gitleaks.sh で検証する。
+#
+# workflow_call は持たない。gitleaks.yml に job を足すと呼び出し元リポジトリでも
+# 実行されてしまうが、テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/actions/setup-gitleaks/**"
+      - ".github/workflows/gitleaks.yml"
+      - ".github/workflows/gitleaks-test.yml"
+      - "tests/gitleaks.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/actions/setup-gitleaks/**"
+      - ".github/workflows/gitleaks.yml"
+      - ".github/workflows/gitleaks-test.yml"
+      - "tests/gitleaks.sh"
+  # 週 1 回の定期実行。ランナーのイメージ更新で同梱の git の出力が変わると、
+  # 対象ファイルを変更しなくても検出できなくなりうる。
+  schedule:
+    # 毎週月曜 07:47 JST (= 日曜 22:47 UTC)。
+    - cron: "47 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitleaks-test:
+    name: gitleaks-test (merge commit fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 変更中の composite action で検証するため、作業ツリーを参照する。
+      - name: Install gitleaks
+        uses: ./.github/actions/setup-gitleaks # zizmor: ignore[self-repository]
+
+      - name: Run gitleaks fixture tests
+        run: |
+          set -euo pipefail
+          git --version
+          yq --version
+          bash tests/gitleaks.sh
