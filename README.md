@@ -829,6 +829,19 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 - 検出したファイルだけを引数に渡し、`--no-global` で repo config として検証する。`--no-global` が無いと global config として検証され、repo config に対して誤検知する。引数を渡さないと `package.json` 内の `renovate` キーまで検証対象になり、上記の対象外の方針と食い違うため
 - 取得物の照合は npm レジストリの整合性（`npm install` が照合する `integrity`）に委ねており、`.sha256` の照合は無い（fallow と同じく、npm 経由の取得にはリリースごとの公開チェックサムが無いため）。任意コード実行の面は `--ignore-scripts` で抑え、install スクリプトを実行するのは `npm rebuild` で有効化する `re2` だけに限っている
 
+### `dependencyDashboard` の真偽値指定が検証で失敗する場合
+
+`dependencyDashboard` を `true` / `false` で指定した設定は、既定のバージョンの `--strict` で要移行と判定されて失敗する。
+次のようにキーを削除し、`extends` の末尾にプリセットを追加する。
+
+| 移行前                         | `extends` の末尾に追加するプリセット |
+| ------------------------------ | ------------------------------------ |
+| `"dependencyDashboard": false` | `:disableDependencyDashboard`        |
+| `"dependencyDashboard": true`  | `:dependencyDashboard`               |
+
+プリセットによる指定は、オブジェクト形式（`{"enabled": false}`）を受け付けない旧バージョンの検証にも通る。
+そのため呼び出し側は、参照する SHA を更新する前に設定を直せる。
+
 ### 呼び出し側スタブ
 
 `paths` を Renovate 設定に絞る（GitHub の `paths` は `{,c,5}` のようなブレース展開に対応しないため `*` で書く）。設定を触らない PR で Node.js と renovate を取得しないための絞り込みで、必須チェックにする場合は paths フィルタを付けないこと（運用契約 2 と同じ理由）。
