@@ -119,6 +119,31 @@ jobs:
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
 
+## `gitleaks.yml`（シークレット漏洩スキャン）
+
+`git log` はマージコミットの差分を既定では出力しないため、コンフリクトの解消などマージコミットだけで加えた秘密は `--all` の指定では検出できない。
+そこで、親の数で 2 回に分けて走査し、検出結果を 1 つの SARIF にまとめてアップロードする。
+
+| 対象のコミット | `--log-opts` の指定                                | 走査する差分                   |
+| -------------- | -------------------------------------------------- | ------------------------------ |
+| 親が 2 つ以下  | `--all --max-parents=2 --diff-merges=remerge`      | マージは自動マージの結果との差 |
+| 親が 3 つ以上  | `--all --min-parents=3 --diff-merges=first-parent` | 第 1 親との差                  |
+
+gitleaks は内部の `git log` が失敗すると走査を打ち切るが、終了コードは 0 のままになる。ログに `ERR [git]` があればジョブを失敗させる。
+
+次の制限がある。
+
+- コンフリクトしたマージコミットで検出すると、ファイルのパスが `b/<パス>` になる。`.gitleaksignore` にはログに出たフィンガープリントをそのまま書く。`.gitleaks.toml` の allowlist の `paths` やルールの `path` を `^` で始めている場合は、このパスに一致しない。ルールの `path` が一致しないと、秘密があってもジョブは成功する。`^(b/)?` で始めれば `b/<パス>` にも一致する
+- 3 親以上のマージは、取り込んだブランチの秘密をマージコミット側でも検出する
+
+走査のステップは `tests/gitleaks.sh` で検証する。
+
+```bash
+bash tests/gitleaks.sh
+```
+
+- `gitleaks` / `jq` / `yq`（mikefarah 版）が必要
+
 ## `zizmor.yml`（ワークフローのセキュリティ監査）
 
 zizmor でリポジトリ全体のワークフローと composite action を監査し、結果を SARIF として code scanning（Security タブ）へアップロードする。
@@ -572,7 +597,7 @@ jobs:
 
 1 が見るのは**式（`${{ ... }}`）の内側に現れる `secrets` コンテキストの参照だけ**である。`run:` 内の Python 標準ライブラリ呼び出し（`secrets.token_hex(8)`）やファイル名（`.secrets.baseline`）のように、式の外にある文字列は対象にしない。複数行にまたがる式、`secrets['NAME']` の添字参照、大文字小文字の違い（`SECRETS.name`）も同じ参照として扱う。添字が動的な参照（`secrets[format(...)]`）は、どの Secret を読むか静的に決まらないため常に違反とする。
 
-2 と 3 も大文字小文字を区別しない。2 は行を識別子（英数字と `_` の並び）に分け、大文字に揃えてから鍵名パターンと照合する。Action の `with:` に小文字で書いた入力名（`anthropic_api_key` / `claude_code_oauth_token`）も、`ANTHROPIC_API_KEY` と同じく検出する。3 はホスト名を大文字小文字を区別せずに照合する（`API.OpenAI.com` も `api.openai.com` と同じく検出する）。
+2 と 3 も大文字小文字を区別しない。2 は行を識別子（英数字と `_` の並び）に分け、大文字に揃えてから鍵名パターンと照合する。`openai-api-key` のようなハイフン区切りの名前は、`-` を `_` に読み替えた名前（`OPENAI_API_KEY`）でも照合する。読み替えた名前は、末尾の語（`KEY` / `TOKEN` など。複数形と連番の数字を含む）が単語の終わりにある場合だけ合致する（`hf-tokenizers` は鍵名とみなさない）。キャッシュのキー名（`hf-cache-key` など、`cache` の直後の `key` / `keys`）の `key` は、読み替えた名前では末尾の語とみなさない。行内マーカーの判定も同じ読み替えをする。ハイフン区切りの名前を許可するときは、`allowed_secrets` に `_` 区切りで指定する。許可した名前を含むハイフン語は、汎用の鍵名パターンでは違反にしない（プロバイダ名付きになる場合は違反にする）。Action の `with:` に小文字で書いた入力名（`anthropic_api_key` / `claude_code_oauth_token`）も、`ANTHROPIC_API_KEY` と同じく検出する。3 はホスト名を大文字小文字を区別せずに照合する（`API.OpenAI.com` も `api.openai.com` と同じく検出する）。
 
 走査対象は、`.github/` 配下の YAML / JSON / JSON5、リポジトリルート直下の Renovate 設定（`renovate.json` / `renovate.json5` / `.renovaterc` / `.renovaterc.json` / `.renovaterc.json5`）、composite action 定義（`action.yml` / `action.yaml`）のみ。ポリシーが禁止しているのは「CI/CD および自動化ワークフローへの組み込み」であり、`AGENTS.md` や README がポリシー解説として鍵名を列挙しているのを誤検知しないための限定である。
 
