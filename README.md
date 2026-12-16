@@ -332,8 +332,9 @@ pinact の設定ファイルで `files` を絞っても広げても、この範�
 
 > [!NOTE]
 > `minimumReleaseAge` を満たさない更新を、Renovate は PR にせず保留する。
-> Dependency Dashboard の Issue に「Pending Status Checks」として並ぶので、
-> 更新が止まって見える場合はまずそこを確認すること。
+> 更新が止まって見える場合は、まず保留されていないかを確認すること。
+> Dependency Dashboard が有効なら、その Issue に「Pending Status Checks」として並ぶ。
+> 無効（本リポジトリも無効）の場合は Issue が作られないため、Renovate の実行ログを確認する。
 > ただし次の 2 つの場合は `minimumReleaseAge` の待機なしで PR になる。
 >
 > - 脆弱性修正（`vulnerabilityAlerts` で `minimumReleaseAge: null` にしてある）
@@ -882,6 +883,8 @@ on:
       - '.github/renovate.json*'
       - '.gitlab/renovate.json*'
       - '.renovaterc*'
+      # 参照する SHA だけを更新する PR でも検証する
+      - '.github/workflows/renovate-config-validator.yml'
 
 concurrency:
   group: renovate-config-${{ github.ref }}
