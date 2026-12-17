@@ -354,6 +354,15 @@ touch_file .github/workflows/lint.yml
 commit "feat!: README と reusable workflow を同時に変更"
 expect_tag "配布物と README を同時に変える ! 付きコミットは major にする" v2.0.0
 
+# パスに glob 文字 (*) を含む配布物があっても、パス指定を glob として解釈しないこと。
+# 解釈すると rel*.yml が release.yml (配布しない) に一致し、その ! 付きコミットを拾って major になる。
+new_repo
+touch_file .github/workflows/release.yml
+commit "ci!: 配布しないワークフローを作り直す"
+put_reusable '.github/workflows/rel*.yml'
+commit "fix: glob 文字を含む名前の reusable workflow を追加"
+expect_tag "パスの glob 文字を展開せず、配布しないワークフローの ! 付きコミットを拾わない" v1.0.1
+
 # 非 ASCII のパスでも、配布物を変更したコミットを数えられること。
 # git diff が "\343\201\202" のようにクォートして出すと、パス指定に一致せず 0 件になる。
 new_repo
@@ -396,6 +405,27 @@ exec "$real_git" "\$@"
 EOF
 chmod +x "$tmp/stub/git"
 expect_fail "git diff が失敗したらスキップせずに失敗する"
+rm "$tmp/stub/git"
+
+# 配布物を変更したコミットが 0 件と数えられたとき、patch に倒さず失敗すること。
+# rev-list だけが 0 を返すスタブで、commit_count の前提が崩れた状態を作る。
+new_repo
+touch_file .github/workflows/lint.yml
+commit "fix!: reusable workflow を修正"
+cat > "$tmp/stub/git" <<EOF
+#!/bin/sh
+for arg in "\$@"; do
+  if [ "\$arg" = rev-list ]; then
+    echo 0
+    exit 0
+  fi
+done
+exec "$real_git" "\$@"
+EOF
+chmod +x "$tmp/stub/git"
+expect_fail "配布物を変更したコミットが 0 件ならタグを打たずに失敗する"
+expect_output "0 件のときはエラーの理由を出す" \
+  "::error::変更された CI 定義を変更したコミットが見つかりません"
 rm "$tmp/stub/git"
 
 echo ""
