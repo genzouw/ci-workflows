@@ -85,7 +85,7 @@ jobs:
       # minimumReleaseAge (公開から 3 日) もそこで効く。
       # inputs.version は job の env から参照できないため、上書きは各 step の env で行う。
       # renovate: datasource=npm depName=fallow
-      FALLOW_DEFAULT_VERSION: 3.57.0
+      FALLOW_DEFAULT_VERSION: 3.58.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
