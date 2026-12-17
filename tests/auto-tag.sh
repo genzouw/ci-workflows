@@ -354,6 +354,13 @@ touch_file .github/workflows/lint.yml
 commit "feat!: README と reusable workflow を同時に変更"
 expect_tag "配布物と README を同時に変える ! 付きコミットは major にする" v2.0.0
 
+# 非 ASCII のパスでも、配布物を変更したコミットを数えられること。
+# git diff が "\343\201\202" のようにクォートして出すと、パス指定に一致せず 0 件になる。
+new_repo
+put_reusable '.github/workflows/あ.yml'
+commit "fix: 非 ASCII の名前の reusable workflow を追加"
+expect_tag "非 ASCII のパスの配布物でもタグを打つ" v1.0.1
+
 # --- 既存タグが無い初回リリース ---
 new_repo
 git -C "$repo" tag -d v1.0.0 > /dev/null
@@ -366,20 +373,25 @@ commit "chore: 配布物を削除"
 expect_skip "初回リリース: 配布しないワークフローしか無ければスキップする"
 
 # --- 失敗で終わるべき経路 ---
-# git diff が失敗したとき、差分なしと見なして「スキップ」で正常終了しないこと
-# (タグを打たない側へ無言で倒れる)。git のスタブは diff だけを失敗させ、ほかは本物へ渡す。
+# git のスタブは指定したサブコマンドだけを差し替え、ほかは本物へ渡す。サブコマンドの前に
+# -c や --literal-pathspecs が付くため、引数の全体から探す。
 # フィクスチャを作る git と HEAD_SHA の算出は run_auto_tag の env の外で動くため、
 # スタブの影響を受けない。
+real_git="$(command -v git)"
+
+# git diff が失敗したとき、差分なしと見なして「スキップ」で正常終了しないこと
+# (タグを打たない側へ無言で倒れる)。
 new_repo
 touch_file .github/workflows/lint.yml
 commit "fix: reusable workflow を修正"
-real_git="$(command -v git)"
 cat > "$tmp/stub/git" <<EOF
 #!/bin/sh
-if [ "\$1" = diff ]; then
-  echo "fatal: stub" >&2
-  exit 128
-fi
+for arg in "\$@"; do
+  if [ "\$arg" = diff ]; then
+    echo "fatal: stub" >&2
+    exit 128
+  fi
+done
 exec "$real_git" "\$@"
 EOF
 chmod +x "$tmp/stub/git"

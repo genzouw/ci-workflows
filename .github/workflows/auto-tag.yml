@@ -141,7 +141,11 @@ jobs:
           # 差分の列挙は while ループへのプロセス置換ではなくコマンド置換で受ける。
           # プロセス置換だと git diff の失敗が set -e に伝わらず、changed が空のまま
           # 「変更なし」として正常終了し、タグを打たない側へ無言で倒れるため。
-          files="$(git diff --name-only --no-renames "${diff_base}" HEAD -- '.github/workflows' '.github/actions')"
+          #
+          # -c core.quotepath=false: 既定 (true) では非 ASCII のパスが "\343\201\202" のように
+          # クォートされて出力され、changed に入ったその文字列は後段の git log / rev-list の
+          # パス指定に一致せず、配布物を変更したコミットが 0 件と判定されてしまう。
+          files="$(git -c core.quotepath=false diff --name-only --no-renames "${diff_base}" HEAD -- '.github/workflows' '.github/actions')"
           changed=""
           while IFS= read -r path; do
             [ -n "${path}" ] || continue
