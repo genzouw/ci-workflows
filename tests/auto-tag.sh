@@ -309,6 +309,51 @@ EOF
 commit "fix: YAML 以外のファイルを追加"
 expect_tag "workflows 配下の YAML 以外のファイルは従来どおり対象にする" v1.0.1
 
+# --- bump 判定に使うコミット ---
+# 配布物を変えないコミットはタグ付けがスキップされ、直近タグの後ろに残る。
+# その件名や本文が、後続の配布物の変更の上げ幅に影響しないこと。
+new_repo
+touch_file README.md
+commit "chore!: README だけを変える破壊的変更"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布物を変えない ! 付きコミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file README.md
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "docs: README を更新" -m "BREAKING CHANGE: 移行方法を README に書いた"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布物を変えないコミットの BREAKING CHANGE: は上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file README.md
+commit "feat: README に節を足す"
+touch_file .github/actions/setup/action.yml
+commit "fix: composite action を修正"
+expect_tag "配布物を変えない feat コミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file .github/workflows/release.yml
+commit "ci!: 配布しないワークフローを作り直す"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布しないワークフローだけを変える ! 付きコミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file .github/workflows/lint.yml
+commit "fix!: reusable workflow の job 名を変更"
+touch_file README.md
+commit "docs: README を更新"
+expect_tag "配布物を変える ! 付きコミットがあれば、後ろのコミットに関わらず major にする" v2.0.0
+
+new_repo
+touch_file README.md
+touch_file .github/workflows/lint.yml
+commit "feat!: README と reusable workflow を同時に変更"
+expect_tag "配布物と README を同時に変える ! 付きコミットは major にする" v2.0.0
+
 # --- 既存タグが無い初回リリース ---
 new_repo
 git -C "$repo" tag -d v1.0.0 > /dev/null

@@ -179,9 +179,22 @@ jobs:
           # 複数コミットの PR を rebase merge すると Conventional Commits 形式が保証され
           # ないメッセージが下の bump 判定に混入し得る。件数が1件を超える場合は警告して
           # 人が算出結果を確認できるようにする (自動では塞がない)。
-          commit_count="$(git rev-list --count "${range[@]}")"
+          #
+          # bump 判定に使うのは、判定対象の配布物 (changed) を変更したコミットだけにする。
+          # 配布物を変えないコミット (README だけの変更など) はタグ付けがスキップされるため、
+          # その `!` や BREAKING CHANGE: を全コミットから拾うと、後続の別の変更のリリースが
+          # major になる。changed に無い配布しないワークフローだけを変えたコミットも同じ理由で
+          # 外す。--literal-pathspecs: パスに * などが含まれても glob として解釈させない。
+          mapfile -t changed_paths <<< "${changed}"
+          commit_count="$(git --literal-pathspecs rev-list --count "${range[@]}" -- "${changed_paths[@]}")"
+          if [ "${commit_count}" -eq 0 ]; then
+            # changed は git diff で差分が出たパスなので、それを変更したコミットは必ずある。
+            # 0 件なら判定の前提が崩れているため、patch に倒さずに失敗させる。
+            echo "::error::変更された CI 定義を変更したコミットが見つかりません。bump 種別を判定できないため終了します。"
+            exit 1
+          fi
           if [ "${commit_count}" -gt 1 ]; then
-            echo "::warning::直近タグ以降に ${commit_count} 件のコミットがあります。Rebase merge 等で複数コミットが一度に main へ入った場合、Conventional Commits 形式が保証されないコミットメッセージが bump 判定に混入している可能性があります。算出された bump 種別 (下記) を確認してください。"
+            echo "::warning::直近タグ以降に、配布物を変更したコミットが ${commit_count} 件あります。Rebase merge 等で複数コミットが一度に main へ入った場合、Conventional Commits 形式が保証されないコミットメッセージが bump 判定に混入している可能性があります。算出された bump 種別 (下記) を確認してください。"
           fi
 
           # Conventional Commits から bump 種別を決める。PR タイトルの規約準拠は
@@ -192,8 +205,8 @@ jobs:
           # %B (件名+本文) を丸ごと判定に使うと、PR 本文の地の文に feat: や !: と
           # 読める行があるだけで誤爆する。feat: と ! は件名だけを見て判定し、
           # BREAKING CHANGE: は Conventional Commits の仕様どおりフッター (本文) を見る。
-          subjects="$(git log "${range[@]}" --format='%s')"
-          bodies="$(git log "${range[@]}" --format='%b')"
+          subjects="$(git --literal-pathspecs log "${range[@]}" --format='%s' -- "${changed_paths[@]}")"
+          bodies="$(git --literal-pathspecs log "${range[@]}" --format='%b' -- "${changed_paths[@]}")"
 
           # here-string (<<<) でパイプを介さずに渡す。printf | grep -q だと、メッセージが
           # パイプバッファを超えたとき grep -q が先に一致して読み込みを終え、printf 側が
