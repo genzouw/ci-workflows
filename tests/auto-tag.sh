@@ -309,6 +309,67 @@ EOF
 commit "fix: YAML 以外のファイルを追加"
 expect_tag "workflows 配下の YAML 以外のファイルは従来どおり対象にする" v1.0.1
 
+# --- bump 判定に使うコミット ---
+# 配布物を変えないコミットはタグ付けがスキップされ、直近タグの後ろに残る。
+# その件名や本文が、後続の配布物の変更の上げ幅に影響しないこと。
+new_repo
+touch_file README.md
+commit "chore!: README だけを変える破壊的変更"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布物を変えない ! 付きコミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file README.md
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "docs: README を更新" -m "BREAKING CHANGE: 移行方法を README に書いた"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布物を変えないコミットの BREAKING CHANGE: は上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file README.md
+commit "feat: README に節を足す"
+touch_file .github/actions/setup/action.yml
+commit "fix: composite action を修正"
+expect_tag "配布物を変えない feat コミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file .github/workflows/release.yml
+commit "ci!: 配布しないワークフローを作り直す"
+touch_file .github/workflows/lint.yml
+commit "fix: reusable workflow を修正"
+expect_tag "配布しないワークフローだけを変える ! 付きコミットは上げ幅に影響しない" v1.0.1
+
+new_repo
+touch_file .github/workflows/lint.yml
+commit "fix!: reusable workflow の job 名を変更"
+touch_file README.md
+commit "docs: README を更新"
+expect_tag "配布物を変える ! 付きコミットがあれば、後ろのコミットに関わらず major にする" v2.0.0
+
+new_repo
+touch_file README.md
+touch_file .github/workflows/lint.yml
+commit "feat!: README と reusable workflow を同時に変更"
+expect_tag "配布物と README を同時に変える ! 付きコミットは major にする" v2.0.0
+
+# パスに glob 文字 (*) を含む配布物があっても、パス指定を glob として解釈しないこと。
+# 解釈すると rel*.yml が release.yml (配布しない) に一致し、その ! 付きコミットを拾って major になる。
+new_repo
+touch_file .github/workflows/release.yml
+commit "ci!: 配布しないワークフローを作り直す"
+put_reusable '.github/workflows/rel*.yml'
+commit "fix: glob 文字を含む名前の reusable workflow を追加"
+expect_tag "パスの glob 文字を展開せず、配布しないワークフローの ! 付きコミットを拾わない" v1.0.1
+
+# 非 ASCII のパスでも、配布物を変更したコミットを数えられること。
+# git diff が "\343\201\202" のようにクォートして出すと、パス指定に一致せず 0 件になる。
+new_repo
+put_reusable '.github/workflows/あ.yml'
+commit "fix: 非 ASCII の名前の reusable workflow を追加"
+expect_tag "非 ASCII のパスの配布物でもタグを打つ" v1.0.1
+
 # --- 既存タグが無い初回リリース ---
 new_repo
 git -C "$repo" tag -d v1.0.0 > /dev/null
@@ -321,24 +382,50 @@ commit "chore: 配布物を削除"
 expect_skip "初回リリース: 配布しないワークフローしか無ければスキップする"
 
 # --- 失敗で終わるべき経路 ---
-# git diff が失敗したとき、差分なしと見なして「スキップ」で正常終了しないこと
-# (タグを打たない側へ無言で倒れる)。git のスタブは diff だけを失敗させ、ほかは本物へ渡す。
+# git のスタブは指定したサブコマンドだけを差し替え、ほかは本物へ渡す。サブコマンドの前に
+# -c や --literal-pathspecs が付くため、引数の全体から探す。
 # フィクスチャを作る git と HEAD_SHA の算出は run_auto_tag の env の外で動くため、
 # スタブの影響を受けない。
+real_git="$(command -v git)"
+
+# git diff が失敗したとき、差分なしと見なして「スキップ」で正常終了しないこと
+# (タグを打たない側へ無言で倒れる)。
 new_repo
 touch_file .github/workflows/lint.yml
 commit "fix: reusable workflow を修正"
-real_git="$(command -v git)"
 cat > "$tmp/stub/git" <<EOF
 #!/bin/sh
-if [ "\$1" = diff ]; then
-  echo "fatal: stub" >&2
-  exit 128
-fi
+for arg in "\$@"; do
+  if [ "\$arg" = diff ]; then
+    echo "fatal: stub" >&2
+    exit 128
+  fi
+done
 exec "$real_git" "\$@"
 EOF
 chmod +x "$tmp/stub/git"
 expect_fail "git diff が失敗したらスキップせずに失敗する"
+rm "$tmp/stub/git"
+
+# 配布物を変更したコミットが 0 件と数えられたとき、patch に倒さず失敗すること。
+# rev-list だけが 0 を返すスタブで、commit_count の前提が崩れた状態を作る。
+new_repo
+touch_file .github/workflows/lint.yml
+commit "fix!: reusable workflow を修正"
+cat > "$tmp/stub/git" <<EOF
+#!/bin/sh
+for arg in "\$@"; do
+  if [ "\$arg" = rev-list ]; then
+    echo 0
+    exit 0
+  fi
+done
+exec "$real_git" "\$@"
+EOF
+chmod +x "$tmp/stub/git"
+expect_fail "配布物を変更したコミットが 0 件ならタグを打たずに失敗する"
+expect_output "0 件のときはエラーの理由を出す" \
+  "::error::変更された CI 定義を変更したコミットが見つかりません"
 rm "$tmp/stub/git"
 
 echo ""
