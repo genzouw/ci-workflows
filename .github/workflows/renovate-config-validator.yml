@@ -37,7 +37,7 @@ jobs:
       # minimumReleaseAge (公開から 3 日) もそこで効く。
       # inputs.version は job の env から参照できないため、上書きは step の env で行う。
       # renovate: datasource=npm depName=renovate
-      RENOVATE_DEFAULT_VERSION: 45.39.1
+      RENOVATE_DEFAULT_VERSION: 45.39.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
