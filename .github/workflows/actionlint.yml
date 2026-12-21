@@ -32,15 +32,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # egress の監査記録を取る。Harden-Runner の Community tier が無料なのは公開リポジトリ
-      # だけだが、step の `if` では private の呼び出し元を外せない。pre は step の `if` に
-      # 関係なく動いて agent を導入し、post も `post-if`（省略時は always()）で実行される。
-      # private では契約が無ければテレメトリとファイル監視が無効になるだけで、agent は動く。
-      - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
