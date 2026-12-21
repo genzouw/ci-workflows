@@ -1,0 +1,40 @@
+# 配置条件: すべてのリポジトリ。
+#
+# 配置先: .github/workflows/pinact.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: pinact
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
+      - '.pinact.yaml'
+      - '.pinact.yml'
+      - '.github/pinact.yaml'
+      - '.github/pinact.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
+      - '.pinact.yaml'
+      - '.pinact.yml'
+      - '.github/pinact.yaml'
+      - '.github/pinact.yml'
+
+concurrency:
+  group: pinact-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pinact:
+    uses: genzouw/ci-workflows/.github/workflows/pinact.yml@<full-commit-SHA> # vX.Y.Z

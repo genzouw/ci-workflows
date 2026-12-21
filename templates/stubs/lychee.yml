@@ -1,0 +1,35 @@
+# 配置条件: Markdown か HTML にリンクがあるリポジトリ。
+#
+# 配置先: .github/workflows/lychee.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: lychee
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '**/*.md'
+      - '**/*.html'
+      - 'lychee.toml'
+      - '.github/workflows/lychee.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '**/*.md'
+      - '**/*.html'
+      - 'lychee.toml'
+      - '.github/workflows/lychee.yml'
+  schedule:
+    - cron: '0 21 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: lychee-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lychee:
+    uses: genzouw/ci-workflows/.github/workflows/lychee.yml@<full-commit-SHA> # vX.Y.Z

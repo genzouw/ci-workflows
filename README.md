@@ -9,10 +9,10 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 | `gitleaks.yml`                  | シークレット漏洩スキャン（全ブランチ履歴）                                        | `Scan for leaked secrets`                                | なし（常時実行）                                                                                                                                            |
 | `trivy.yml`                     | 脆弱性・設定ミス・シークレットの fs スキャン                                      | `Trivy filesystem scan`                                  | なし（常時実行）                                                                                                                                            |
 | `zizmor.yml`                    | GitHub Actions ワークフローのセキュリティ監査                                     | `zizmor`                                                 | なし（常時実行）                                                                                                                                            |
-| `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止                    | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
+| `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止 + timeout-minutes 検査 | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
 | `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
-| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`                                                                                                                                            |
-| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`                                                                                                                             |
+| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
+| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`                                                                                          |
 | `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
 | `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
 | `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
@@ -78,7 +78,7 @@ jobs:
 
 ### 呼び出し側スタブの `paths` について
 
-reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。composite action を持つリポジトリでは、スタブ側の `paths` にも `.github/actions/**` を追加すること（追加しないと composite action だけを変更したコミットで lint が起動しない）。
+reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。composite action を持つリポジトリでは、スタブ側の `paths` にも `.github/actions/**`、`**/action.yml`、`**/action.yaml` を追加すること（追加しないと composite action だけを変更したコミットで lint が起動しない）。
 
 ```yaml
 on:
@@ -87,6 +87,8 @@ on:
     paths:
       - '**/*.sh'
       - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
 ```
 
 ## 使い方（呼び出し側スタブ）
@@ -118,6 +120,35 @@ jobs:
 
 - 参照は **full-length commit SHA でピン留め**すること（actionlint が強制する）。更新は各リポジトリの Renovate (`github-actions` manager) が自動でPRを出す
 - トリガー・concurrency・permissions は**スタブ側**で定義する（本リポジトリの各ワークフローに付いている `push` / `pull_request` トリガーは本リポジトリ自身のセルフテスト用）
+
+## 呼び出し元の雛形と AGENTS.md の共通章（`templates/`）
+
+呼び出し元に置くファイルの正本は `templates/` にある。変更するときは各リポジトリではなく正本を直してから写す。
+
+- `templates/stubs/<名前>.yml`: 呼び出し元の `.github/workflows/<名前>.yml` に写し、`<full-commit-SHA>` と `vX.Y.Z` を置き換える。置き換え忘れは SHA ピン留めの検査とワークフローの起動で失敗する
+- `templates/AGENTS.common.md`: 公開リポジトリの `AGENTS.md` の 1 章に写す
+
+雛形は、次の配置条件を満たすリポジトリにだけ置く。対象の無い検査を置くと、何も検査しないまま緑になる。
+
+| 雛形                            | 配置条件                                                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks.yml`                  | すべてのリポジトリ                                                                                                            |
+| `trivy.yml`                     | すべてのリポジトリ                                                                                                            |
+| `zizmor.yml`                    | すべてのリポジトリ                                                                                                            |
+| `free-policy.yml`               | すべてのリポジトリ                                                                                                            |
+| `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                  |
+| `pinact.yml`                    | すべてのリポジトリ                                                                                                            |
+| `typos.yml`                     | すべてのリポジトリ                                                                                                            |
+| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                             |
+| `hadolint.yml`                  | Dockerfile がある                                                                                                             |
+| `shellcheck.yml`                | `*.sh` か `action.yml` / `action.yaml` がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
+| `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                               |
+| `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                 |
+| `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                               |
+| `fallow.yml`                    | TS/JS があり、knip を使っていない                                                                                             |
+| `semantic-pr.yml`               | PR タイトルを Conventional Commits にそろえる                                                                                 |
+
+`tests/templates.sh` が、reusable workflow と雛形の対応、雛形の `permissions`、共通章に自動クローズの記述が無いことを検証する（CI は `templates-test.yml`）。
 
 ## `gitleaks.yml`（シークレット漏洩スキャン）
 
@@ -225,14 +256,15 @@ PR へのサマリーコメント投稿（`comment-summary-in-pr`）は `pull-re
 
 ## `actionlint.yml`（ワークフロー lint と独自検査）
 
-`actionlint` 本体の lint に加えて、次の 2 つを独自に検査し、違反があれば job を失敗させる。
+`actionlint` 本体の lint に加えて、次の 3 つを独自に検査する。`timeout-minutes` の欠落は、入力を指定しなければ警告のみで、ほかは違反があれば job を失敗させる。
 
-| 検査（ステップ名）                              | 走査対象                                             | 違反とするもの                                                    |
-| ----------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| 「Reject non-SHA action references in `uses:`」 | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照 |
-| 「Reject pull_request_target」                  | `.github/workflows` 配下の YAML                      | `on:` に `pull_request_target` を含むワークフロー                 |
+| 検査（ステップ名）                              | 走査対象                                             | 違反とするもの                                                         |
+| ----------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------- |
+| 「Reject non-SHA action references in `uses:`」 | `.github/workflows` と `.github/actions` 配下の YAML | コミット SHA（Docker イメージはダイジェスト）で固定していない参照      |
+| 「Reject pull_request_target」                  | `.github/workflows` 配下の YAML                      | `on:` に `pull_request_target` を含むワークフロー                      |
+| 「Check timeout-minutes」                       | `.github/workflows` 配下の YAML                      | `timeout-minutes` の無いジョブ（reusable workflow を呼ぶジョブを除く） |
 
-どちらも行単位の文字列検索ではなく、`yq` で YAML を解析して判定する。
+いずれも行単位の文字列検索ではなく、`yq` で YAML を解析して判定する。
 YAML には同じ値の書き方が複数あり（`on: pull_request_target` のような文字列の形、`- { uses: ... }` のようなフロー形式、値を次の行に書く `uses: >-` など）、行単位の検索ではどれかを見逃すため。
 YAML のエイリアス（`*name`）は展開してから判定する。
 YAML として読めないファイルがあれば、違反なしとはせず job を失敗させる。
@@ -256,10 +288,27 @@ YAML として読めないファイルがあれば、違反なしとはせず jo
 `on:` の外（コメント、ジョブ ID、ブランチ名、`run:` の中など）に現れる文字列は検出しない。
 composite action には `on:` が無いため、`.github/actions` は走査しない。
 
+### `timeout-minutes` の検査
+
+`timeout-minutes` の無いジョブは、止まると既定の 360 分まで実行枠を占有する。
+`jobs.<id>.uses` で reusable workflow を呼ぶジョブは `timeout-minutes` を指定できないため対象外とする。
+
+| 入力                      | 既定    | 用途                                                                               |
+| ------------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `require_timeout_minutes` | `false` | `true` なら `timeout-minutes` の無いジョブがあれば失敗させる。`false` なら警告のみ |
+
+```yaml
+jobs:
+  actionlint:
+    uses: genzouw/ci-workflows/.github/workflows/actionlint.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      require_timeout_minutes: true
+```
+
 ### 検出ロジックのテスト
 
 検出ロジックは `tests/actionlint.sh` で検証する。
-`actionlint.yml` の 2 つのステップの `run:` を `yq` で取り出し、実行時に生成したフィクスチャに対して実行して、終了コードと検出位置（パス:行）を期待値と突き合わせる。
+`actionlint.yml` の 3 つのステップの `run:` を `yq` で取り出し、実行時に生成したフィクスチャに対して実行して、終了コードと検出位置（パス:行）を期待値と突き合わせる。
 `actionlint.yml` 自身のセルフスキャンは本リポジトリの CI 定義しか走査せず、違反を検出する経路を通らないため、別に用意している。
 
 ```bash
@@ -501,26 +550,8 @@ jobs:
 本検査はタイトルの**読み取りだけ**で書き込みを伴わないため、fork からの PR で
 読み取り専用トークンになっても成立する。スタブのトリガーは `pull_request` のみにすること。
 
-```yaml
-name: semantic-pr
-
-on:
-  pull_request:
-    branches: [main, master]
-    types: [opened, edited, reopened, ready_for_review, synchronize]
-
-concurrency:
-  group: semantic-pr-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  pull-requests: read
-
-jobs:
-  semantic-pr:
-    uses: genzouw/ci-workflows/.github/workflows/semantic-pr.yml@<full-commit-SHA> # vX.Y.Z
-```
+呼び出し元スタブは [`templates/stubs/semantic-pr.yml`](templates/stubs/semantic-pr.yml) を写す。
+本文だけの編集で起動した実行が、実行中のタイトル検査を取り消さないように、`concurrency` は付けない。
 
 > [!NOTE]
 > Renovate の PR タイトルは、`semanticCommits` が `"disabled"` だと
@@ -872,31 +903,7 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 
 `paths` を Renovate 設定に絞る（GitHub の `paths` は `{,c,5}` のようなブレース展開に対応しないため `*` で書く）。設定を触らない PR で Node.js と renovate を取得しないための絞り込みで、必須チェックにする場合は paths フィルタを付けないこと（運用契約 2 と同じ理由）。
 
-```yaml
-name: Renovate config
-
-on:
-  pull_request:
-    branches: [main, master]
-    paths:
-      - 'renovate.json*'
-      - '.github/renovate.json*'
-      - '.gitlab/renovate.json*'
-      - '.renovaterc*'
-      # 参照する SHA だけを更新する PR でも検証する
-      - '.github/workflows/renovate-config-validator.yml'
-
-concurrency:
-  group: renovate-config-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-
-jobs:
-  renovate-config-validator:
-    uses: genzouw/ci-workflows/.github/workflows/renovate-config-validator.yml@<full-commit-SHA> # vX.Y.Z
-```
+呼び出し元スタブは [`templates/stubs/renovate-config-validator.yml`](templates/stubs/renovate-config-validator.yml) を写す。
 
 ## 運用契約（重要）
 

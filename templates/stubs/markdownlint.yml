@@ -1,0 +1,31 @@
+# 配置条件: Markdown ファイルがあるリポジトリ。
+# 設定ファイル .markdownlint-cli2.jsonc もリポジトリのルートに置く（呼び出し先が指定して読み込むため）。
+#
+# 配置先: .github/workflows/markdownlint.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: markdownlint
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '**/*.md'
+      - '.markdownlint-cli2.jsonc'
+      - '.github/workflows/markdownlint.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '**/*.md'
+      - '.markdownlint-cli2.jsonc'
+      - '.github/workflows/markdownlint.yml'
+
+concurrency:
+  group: markdownlint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  markdownlint:
+    uses: genzouw/ci-workflows/.github/workflows/markdownlint.yml@<full-commit-SHA> # vX.Y.Z

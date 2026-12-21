@@ -1,0 +1,30 @@
+# 配置条件: すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）。
+#
+# 配置先: .github/workflows/actionlint.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: actionlint
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/actionlint*'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/**'
+      - '.github/actions/**'
+      - '.github/actionlint*'
+
+concurrency:
+  group: actionlint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    uses: genzouw/ci-workflows/.github/workflows/actionlint.yml@<full-commit-SHA> # vX.Y.Z

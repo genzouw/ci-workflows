@@ -1,0 +1,37 @@
+# 配置条件: TS/JS があり、knip を使っていないリポジトリ。audit は base との比較が前提なので pull_request だけで起動する。
+#
+# 配置先: .github/workflows/fallow.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: fallow
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - '**/*.ts'
+      - '**/*.tsx'
+      - '**/*.mts'
+      - '**/*.cts'
+      - '**/*.js'
+      - '**/*.jsx'
+      - '**/*.mjs'
+      - '**/*.cjs'
+      - '**/*.vue'
+      - '**/*.svelte'
+      - '**/package.json'
+      - '.fallowrc.json'
+      - '.fallowrc.jsonc'
+      - 'fallow.toml'
+      - '.fallow.toml'
+      - '.github/workflows/fallow.yml'
+
+concurrency:
+  group: fallow-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fallow:
+    uses: genzouw/ci-workflows/.github/workflows/fallow.yml@<full-commit-SHA> # vX.Y.Z
