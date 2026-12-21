@@ -1,6 +1,6 @@
 name: actionlint-test
 
-# actionlint.yml の独自検査 (SHA ピン留めの強制と pull_request_target の禁止) を
+# actionlint.yml の独自検査 (SHA ピン留めの強制、pull_request_target の禁止、timeout-minutes の欠落検出) を
 # フィクスチャで検証する (本リポジトリ専用)。
 #
 # actionlint.yml のセルフスキャンは本リポジトリの CI 定義しか走査せず、違反を検出する

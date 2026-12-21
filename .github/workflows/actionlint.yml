@@ -3,6 +3,13 @@ name: actionlint
 on:
   # 他リポジトリの薄いスタブから uses: で呼び出す (トリガー定義はスタブ側)。
   workflow_call:
+    inputs:
+      require_timeout_minutes:
+        # 既定を false にするのは、timeout-minutes の無いジョブを持つ呼び出し元の挙動を変えないため。
+        description: "timeout-minutes の無いジョブがあればジョブを失敗させるか。false なら警告のみ。"
+        type: boolean
+        required: false
+        default: false
   push:
     branches: [main, master]
     paths:
@@ -227,3 +234,46 @@ jobs:
             exit 1
           fi
           echo "✅ pull_request_target の使用はありません。"
+
+      - name: Check timeout-minutes
+        # timeout-minutes の無いジョブは、止まると既定の 360 分まで実行枠を占有する。
+        # reusable workflow を呼ぶジョブ (`jobs.<id>.uses`) には指定できないため対象外。
+        env:
+          # workflow_call を経由しない実行 (本リポジトリの push / pull_request) では空になる。
+          REQUIRE_TIMEOUT_MINUTES: ${{ inputs.require_timeout_minutes }}
+        run: |
+          set -euo pipefail
+          # 一時ファイルを経由する理由・-H を付ける理由・0 件で抜ける理由は、SHA ピン留めのステップと同じ。
+          list="$(mktemp)"
+          find -H .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 | LC_ALL=C sort -z > "$list"
+          mapfile -d '' files < "$list"
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "走査対象の YAML がありません。スキップします。"
+            exit 0
+          fi
+
+          # shellcheck disable=SC2016 # $f は yq の変数で、シェルには展開させない。
+          if ! violations="$(yq -N -r '
+            explode(.) | select(tag == "!!map") | filename as $f
+            | .jobs | select(tag == "!!map") | to_entries | .[]
+            | select(.value | has("uses") | not)
+            | select(.value."timeout-minutes" == null)
+            | $f + ":" + (.key | line | tostring) + ": jobs." + .key
+          ' "${files[@]}")"; then
+            echo "::error::YAML を解析できませんでした。上の yq のエラーを確認してください。"
+            exit 1
+          fi
+
+          if [ -z "$violations" ]; then
+            echo "✅ 全てのジョブに timeout-minutes があります。"
+            exit 0
+          fi
+          level=warning
+          if [ "$REQUIRE_TIMEOUT_MINUTES" = "true" ]; then
+            level=error
+          fi
+          echo "::${level}::timeout-minutes の無いジョブがあります:"
+          echo "$violations"
+          echo ""
+          echo "修正方法: ジョブに \`timeout-minutes: <分>\` を指定する。"
+          [ "$level" = warning ] || exit 1

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# actionlint.yml の独自検査 (`uses:` の SHA ピン留めの強制と pull_request_target の禁止) を
+# actionlint.yml の独自検査 (`uses:` の SHA ピン留めの強制、pull_request_target の禁止、
+# timeout-minutes の欠落の検出) を
 # フィクスチャで検証する。
 #
 # ワークフローの `run:` を yq で取り出し、一時ディレクトリに作ったフィクスチャで
@@ -42,6 +43,8 @@ sha_step="$tmp/reject-non-sha.sh"
 extract 'Reject non-SHA action references in `uses:`' "$sha_step"
 prt_step="$tmp/reject-pull-request-target.sh"
 extract 'Reject pull_request_target' "$prt_step"
+timeout_step="$tmp/check-timeout-minutes.sh"
+extract 'Check timeout-minutes' "$timeout_step"
 
 # 検査は書式だけを見るため、実在しない SHA とダイジェストでよい。
 sha="$(printf '%040d' 0)"
@@ -433,6 +436,59 @@ EOF
 run_step "$sha_step"
 expect_abort "uses: YAML として読めない composite action があれば失敗する"
 
+# --- Check timeout-minutes ----------------------------------------------------
+
+# 検証用のワークフロー: timeout-minutes の無いジョブは require で失敗し、付けると成功する。
+new_fixture
+put .github/workflows/ci.yml <<'EOF'
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
+EOF
+REQUIRE_TIMEOUT_MINUTES=true run_step "$timeout_step"
+expect "timeout-minutes: 無いジョブは require で失敗する" 1 .github/workflows/ci.yml:3
+REQUIRE_TIMEOUT_MINUTES=false run_step "$timeout_step"
+expect "timeout-minutes: require でなければ報告のみ" 0 .github/workflows/ci.yml:3
+REQUIRE_TIMEOUT_MINUTES='' run_step "$timeout_step"
+expect "timeout-minutes: 入力が空でも報告のみ" 0 .github/workflows/ci.yml:3
+
+new_fixture
+put .github/workflows/ci.yml <<'EOF'
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: 'true'
+EOF
+REQUIRE_TIMEOUT_MINUTES=true run_step "$timeout_step"
+expect "timeout-minutes: 付けると成功する" 0
+
+new_fixture
+put .github/workflows/ci.yaml <<EOF
+on: push
+jobs:
+  call:
+    uses: owner/repo/.github/workflows/ci.yml@${sha}
+  step-only:
+    runs-on: ubuntu-latest
+    steps:
+      - run: 'true'
+        timeout-minutes: 5
+  empty:
+    runs-on: ubuntu-latest
+    timeout-minutes:
+    steps:
+      - run: 'true'
+EOF
+REQUIRE_TIMEOUT_MINUTES=true run_step "$timeout_step"
+expect "timeout-minutes: uses は対象外、ステップ指定と空の値は違反、.yaml も走査" 1 \
+  .github/workflows/ci.yaml:5 .github/workflows/ci.yaml:10
+
 # --- yq の異常終了を「違反なし」にしない ------------------------------------
 
 mkdir -p "$tmp/stub-yq"
@@ -448,6 +504,8 @@ run_step "$sha_step"
 expect_abort "uses: yq が異常終了したら失敗する"
 run_step "$prt_step"
 expect_abort "pull_request_target: yq が異常終了したら失敗する"
+run_step "$timeout_step"
+expect_abort "timeout-minutes: yq が異常終了したら失敗する"
 run_path="$saved_path"
 
 echo ""

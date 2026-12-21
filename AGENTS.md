@@ -18,6 +18,7 @@
 4. 有料プラン / 有料ライセンス / 有料トライアル / シート課金 / クレジットカード登録を必要としないこと
 
 上記をひとつでも満たさないサービスを組み込む PR は **MUST NOT** で、提出された場合は内容の良し悪しにかかわらずオーナーのレビューでクローズされます。
+`free-policy` ワークフローは鍵名や課金 API のホスト名などの一部の違反を検出しますが、検出できない違反もあります。CI の成功を準拠の根拠にしないでください。
 
 ### 1.1 MUST NOT — これらを含む PR はオーナーのレビューでクローズされます
 
@@ -49,6 +50,7 @@
 - **SHOULD**: 公式 (GitHub / OpenSSF / 主要 OSS 組織) または Verified creator の発行元から提供される GitHub Action / GitHub App を優先する。
 - **SHOULD**: ワークフローの `permissions:` は最小権限から始める (`contents: read` を既定とし、必要なジョブで個別に書込権限を付与)。
 - **SHOULD**: ワークフローに `concurrency:` を設定し、同一 PR / ref への多重起動を抑止する。
+- **SHOULD**: ジョブに `timeout-minutes` を指定する (reusable workflow を呼ぶジョブには指定できない)。
 - **SHOULD**: 判断に迷う場合は PR を作らず、Issue でリポジトリオーナー (@genzouw) に相談する。
 
 ### 1.3 MAY — 採用してよい構成
@@ -116,4 +118,6 @@ Issue では「なぜ既存の無料サービスでは目的を達成できな�
 ## 7. 本ポリシーの適用範囲
 
 本ポリシーは、本リポジトリ [`genzouw/ci-workflows`](https://github.com/genzouw/ci-workflows) に適用されます。
-[@genzouw](https://github.com/genzouw) が公開する他の公開リポジトリで同様の運用を行いたい場合は、当該リポジトリのルートに本ファイルを個別に配置してください（現時点で自動配布の仕組みはありません）。
+[@genzouw](https://github.com/genzouw) が公開する他の公開リポジトリで同様の運用を行いたい場合は、1 章の正本である [`templates/AGENTS.common.md`](templates/AGENTS.common.md) を当該リポジトリの `AGENTS.md` に写してください（現時点で自動配布の仕組みはありません）。
+
+本ファイルの 1 章は、正本の規則に理由と実例を加えた詳細版を意図して残しています。本リポジトリでは、違反 PR をオーナーのレビューでクローズします。正本の規則を変更するときは、本ファイルの 1 章にも反映してください。
