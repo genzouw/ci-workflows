@@ -26,10 +26,10 @@ jobs:
     timeout-minutes: 10
     steps:
       # egress の監査記録を取る。Harden-Runner の Community tier が無料なのは公開リポジトリ
-      # だけなので、private の呼び出し元では main / post を飛ばす。pre は step の `if` では
-      # 止まらない。
+      # だけだが、step の `if` では private の呼び出し元を外せない。pre は step の `if` に
+      # 関係なく動いて agent を導入し、post も `post-if`（省略時は always()）で実行される。
+      # private では契約が無ければテレメトリとファイル監視が無効になるだけで、agent は動く。
       - name: Harden Runner
-        if: ${{ !github.event.repository.private }}
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit

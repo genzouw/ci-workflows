@@ -239,9 +239,11 @@ YAML として読めないファイルがあれば、違反なしとはせず jo
 
 actionlint 本体の取得は、一時的な 5xx や接続断に備えて再試行し、チェックサムを検証する。
 
-公開リポジトリの呼び出し元では、`step-security/harden-runner`（`egress-policy: audit`）が egress の監査記録を取る。
-[Community tier が無料なのは GitHub ホストランナー上の公開リポジトリだけ](https://github.com/step-security/harden-runner)のため、private の呼び出し元では main / post を飛ばす。
-ただし `pre` は step の `if` では止まらず、private でも StepSecurity へのリクエストが発生する。
+`step-security/harden-runner`（`egress-policy: audit`）が egress の監査記録を取る。
+[Community tier が無料なのは GitHub ホストランナー上の公開リポジトリだけ](https://github.com/step-security/harden-runner)。
+step の `if` では private の呼び出し元を外せない。private でも `pre` で agent が導入され、`post` まで実行され、StepSecurity へのリクエストが発生する。
+private で契約が無い場合、agent はテレメトリとファイル監視を無効にするが、起動は続ける。
+private の呼び出し元で許容できない場合は、`harden-runner` の step を外す。
 
 ### `uses:` の判定
 
