@@ -1,4 +1,4 @@
-# 配置条件: *.sh か composite action (.github/actions) があるリポジトリ。無ければ置かない（毎回スキップで成功するため）。
+# 配置条件: *.sh か action.yml / action.yaml があるリポジトリ。無ければ置かない（毎回スキップで成功するため）。
 #
 # 配置先: .github/workflows/shellcheck.yml
 # <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
@@ -10,12 +10,16 @@ on:
     paths:
       - '**/*.sh'
       - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
       - '.github/workflows/shellcheck.yml'
   pull_request:
     branches: [main, master]
     paths:
       - '**/*.sh'
       - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
       - '.github/workflows/shellcheck.yml'
 
 concurrency:

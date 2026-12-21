@@ -12,7 +12,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 | `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止                    | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
 | `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
 | `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
-| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`                                                                                                                             |
+| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`                                                                                          |
 | `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
 | `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
 | `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
@@ -78,7 +78,7 @@ jobs:
 
 ### 呼び出し側スタブの `paths` について
 
-reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。composite action を持つリポジトリでは、スタブ側の `paths` にも `.github/actions/**` を追加すること（追加しないと composite action だけを変更したコミットで lint が起動しない）。
+reusable workflow 側の `push` / `pull_request` の `paths` は**本リポジトリのセルフテスト用**であり、呼び出し側には効かない。composite action を持つリポジトリでは、スタブ側の `paths` にも `.github/actions/**`、`**/action.yml`、`**/action.yaml` を追加すること（追加しないと composite action だけを変更したコミットで lint が起動しない）。
 
 ```yaml
 on:
@@ -87,6 +87,8 @@ on:
     paths:
       - '**/*.sh'
       - '.github/actions/**'
+      - '**/action.yml'
+      - '**/action.yaml'
 ```
 
 ## 使い方（呼び出し側スタブ）
@@ -139,7 +141,7 @@ jobs:
 | `typos.yml`                     | すべてのリポジトリ                                                                                                            |
 | `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                             |
 | `hadolint.yml`                  | Dockerfile がある                                                                                                             |
-| `shellcheck.yml`                | `*.sh` か composite action（`.github/actions`）がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
+| `shellcheck.yml`                | `*.sh` か `action.yml` / `action.yaml` がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
 | `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                               |
 | `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                 |
 | `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                               |
