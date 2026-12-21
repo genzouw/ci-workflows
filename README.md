@@ -550,26 +550,8 @@ jobs:
 本検査はタイトルの**読み取りだけ**で書き込みを伴わないため、fork からの PR で
 読み取り専用トークンになっても成立する。スタブのトリガーは `pull_request` のみにすること。
 
-```yaml
-name: semantic-pr
-
-on:
-  pull_request:
-    branches: [main, master]
-    types: [opened, edited, reopened, ready_for_review, synchronize]
-
-concurrency:
-  group: semantic-pr-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  pull-requests: read
-
-jobs:
-  semantic-pr:
-    uses: genzouw/ci-workflows/.github/workflows/semantic-pr.yml@<full-commit-SHA> # vX.Y.Z
-```
+呼び出し元スタブは [`templates/stubs/semantic-pr.yml`](templates/stubs/semantic-pr.yml) を写す。
+本文だけの編集で起動した実行が、実行中のタイトル検査を取り消さないように、`concurrency` は付けない。
 
 > [!NOTE]
 > Renovate の PR タイトルは、`semanticCommits` が `"disabled"` だと
@@ -921,31 +903,7 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 
 `paths` を Renovate 設定に絞る（GitHub の `paths` は `{,c,5}` のようなブレース展開に対応しないため `*` で書く）。設定を触らない PR で Node.js と renovate を取得しないための絞り込みで、必須チェックにする場合は paths フィルタを付けないこと（運用契約 2 と同じ理由）。
 
-```yaml
-name: Renovate config
-
-on:
-  pull_request:
-    branches: [main, master]
-    paths:
-      - 'renovate.json*'
-      - '.github/renovate.json*'
-      - '.gitlab/renovate.json*'
-      - '.renovaterc*'
-      # 参照する SHA だけを更新する PR でも検証する
-      - '.github/workflows/renovate-config-validator.yml'
-
-concurrency:
-  group: renovate-config-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-
-jobs:
-  renovate-config-validator:
-    uses: genzouw/ci-workflows/.github/workflows/renovate-config-validator.yml@<full-commit-SHA> # vX.Y.Z
-```
+呼び出し元スタブは [`templates/stubs/renovate-config-validator.yml`](templates/stubs/renovate-config-validator.yml) を写す。
 
 ## 運用契約（重要）
 
