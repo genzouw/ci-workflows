@@ -1,0 +1,20 @@
+# 配置条件: 依存関係を宣言するファイル（package.json・go.mod など）がある公開リポジトリ。
+#
+# 配置先: .github/workflows/dependency-review.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: dependency-review
+
+on:
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    uses: genzouw/ci-workflows/.github/workflows/dependency-review.yml@<full-commit-SHA> # vX.Y.Z

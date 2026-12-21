@@ -1,0 +1,38 @@
+name: templates-test
+
+# templates/ の正本 (呼び出し元のスタブと AGENTS.md の共通章) を検証する (本リポジトリ専用)。
+# workflow_call は持たない。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - ".github/workflows/**"
+      - "tests/templates.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - ".github/workflows/**"
+      - "tests/templates.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  templates-test:
+    name: templates-test (stubs and AGENTS.common.md)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify templates
+        run: bash tests/templates.sh

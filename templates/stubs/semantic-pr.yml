@@ -1,0 +1,19 @@
+# 配置条件: PR タイトルを Conventional Commits にそろえるリポジトリ。
+# concurrency は付けない。本文だけの編集で起動した実行が、実行中のタイトル検査を取り消さないようにする。
+#
+# 配置先: .github/workflows/semantic-pr.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+name: semantic-pr
+
+on:
+  pull_request:
+    branches: [main, master]
+    types: [opened, edited, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  semantic-pr:
+    uses: genzouw/ci-workflows/.github/workflows/semantic-pr.yml@<full-commit-SHA> # vX.Y.Z
