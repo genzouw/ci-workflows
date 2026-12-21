@@ -137,7 +137,7 @@ jobs:
 | `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                  |
 | `pinact.yml`                    | すべてのリポジトリ                                                                                                            |
 | `typos.yml`                     | すべてのリポジトリ                                                                                                            |
-| `markdownlint.yml`              | Markdown ファイルがある                                                                                                       |
+| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                             |
 | `hadolint.yml`                  | Dockerfile がある                                                                                                             |
 | `shellcheck.yml`                | `*.sh` か composite action（`.github/actions`）がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
 | `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                               |
