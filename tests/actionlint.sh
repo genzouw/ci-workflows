@@ -149,6 +149,14 @@ expect "pull_request_target: 文字列 (on: pull_request_target)" 1 .github/work
 new_fixture
 put .github/workflows/ci.yml <<'EOF'
 on:
+  pull_request_target
+EOF
+run_step "$prt_step"
+expect "pull_request_target: 次の行に書いた文字列" 1 .github/workflows/ci.yml:2
+
+new_fixture
+put .github/workflows/ci.yml <<'EOF'
+on:
   - pull_request_target
 EOF
 run_step "$prt_step"

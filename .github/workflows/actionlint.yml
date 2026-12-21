@@ -25,6 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # egress の監査記録を取る。Harden-Runner の Community tier が無料なのは公開リポジトリ
+      # だけなので、private の呼び出し元では main / post を飛ばす。pre は step の `if` では
+      # 止まらない。
+      - name: Harden Runner
+        if: ${{ !github.event.repository.private }}
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -38,8 +47,15 @@ jobs:
         run: |
           set -euo pipefail
           TARBALL="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${TARBALL}"
-          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/checksums.txt "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+          curl_opts=(
+            --fail --silent --show-error --location
+            --proto '=https' --tlsv1.2
+            --retry 3 --retry-all-errors --retry-delay 2
+            --connect-timeout 10 --max-time 120
+          )
+          curl "${curl_opts[@]}" -o "/tmp/${TARBALL}" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${TARBALL}"
+          curl "${curl_opts[@]}" -o /tmp/checksums.txt "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
           cd /tmp && grep "${TARBALL}" checksums.txt | sha256sum -c -
           tar -xzf "/tmp/${TARBALL}" -C /tmp actionlint
           /tmp/actionlint -version
