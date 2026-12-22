@@ -966,3 +966,5 @@ bash tests/auto-tag.sh
 ### タグ作成に `git push` を使わない理由
 
 `git push` でタグを打つには checkout に認証情報を残す（`persist-credentials: true`）必要があり、以後のステップすべてがその認証情報に触れられる状態になる。`gh api repos/{owner}/{repo}/git/refs` なら `GH_TOKEN` を必要なステップにだけ渡せばよく、他のワークフローで徹底している `persist-credentials: false` を崩さない。
+
+<!-- actionlint の報告を確認するための一時的な変更。マージしない。 -->
