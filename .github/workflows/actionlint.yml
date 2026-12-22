@@ -17,11 +17,8 @@ on:
       - '.github/actions/**'
       - '.github/actionlint*'
   pull_request:
+    # 必須チェックにしてもマージを塞がないよう paths フィルタを付けず、PR ごとに必ず報告する。
     branches: [main, master]
-    paths:
-      - '.github/workflows/**'
-      - '.github/actions/**'
-      - '.github/actionlint*'
 
 permissions:
   contents: read
