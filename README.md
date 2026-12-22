@@ -269,6 +269,8 @@ YAML には同じ値の書き方が複数あり（`on: pull_request_target` の�
 YAML のエイリアス（`*name`）は展開してから判定する。
 YAML として読めないファイルがあれば、違反なしとはせず job を失敗させる。
 
+actionlint 本体の取得は、一時的な 5xx や接続断に備えて再試行し、チェックサムを検証する。
+
 ### `uses:` の判定
 
 `uses:` は、ジョブ（reusable workflow の呼び出し）、ジョブのステップ（`parallel:` グループ内を含む）、composite action のステップから読む。
