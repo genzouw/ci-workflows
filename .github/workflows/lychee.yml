@@ -99,8 +99,15 @@ jobs:
           TARGET="x86_64-unknown-linux-musl"
           TARBALL="lychee-${TARGET}.tar.gz"
           BASE_URL="https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}"
-          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}.sha256" "${BASE_URL}/${TARBALL}.sha256"
+          # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+          curl_opts=(
+            --fail --silent --show-error --location
+            --proto '=https' --tlsv1.2
+            --retry 3 --retry-all-errors --retry-delay 2
+            --connect-timeout 10 --max-time 120
+          )
+          curl "${curl_opts[@]}" -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl "${curl_opts[@]}" -o "/tmp/${TARBALL}.sha256" "${BASE_URL}/${TARBALL}.sha256"
           cd /tmp && sha256sum -c "${TARBALL}.sha256"
           tar -xzf "/tmp/${TARBALL}" -C /tmp "lychee-${TARGET}/lychee"
           sudo install -m 0755 "/tmp/lychee-${TARGET}/lychee" /usr/local/bin/lychee
