@@ -158,8 +158,15 @@ jobs:
           set -euo pipefail
           TARBALL="pinact_linux_amd64.tar.gz"
           BASE_URL="https://github.com/suzuki-shunsuke/pinact/releases/download/v${PINACT_VERSION}"
-          curl --proto '=https' --tlsv1.2 -fsSL -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/pinact_checksums.txt "${BASE_URL}/pinact_${PINACT_VERSION}_checksums.txt"
+          # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+          curl_opts=(
+            --fail --silent --show-error --location
+            --proto '=https' --tlsv1.2
+            --retry 3 --retry-all-errors --retry-delay 2
+            --connect-timeout 10 --max-time 120
+          )
+          curl "${curl_opts[@]}" -o "/tmp/${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl "${curl_opts[@]}" -o /tmp/pinact_checksums.txt "${BASE_URL}/pinact_${PINACT_VERSION}_checksums.txt"
           cd /tmp
           # checksums.txt には <asset>.sbom.json の行も含まれるため、行末アンカーで
           # 対象のタールボールだけを取り出す (部分一致だと sbom 行も拾って失敗する)。

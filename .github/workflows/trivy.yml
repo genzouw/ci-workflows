@@ -51,8 +51,15 @@ jobs:
           ARCH=Linux-64bit
           BASE_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}"
           TARBALL="trivy_${TRIVY_VERSION#v}_${ARCH}.tar.gz"
-          curl --proto '=https' --tlsv1.2 -sSfL -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
-          curl --proto '=https' --tlsv1.2 -sSfL -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
+          # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+          curl_opts=(
+            --fail --silent --show-error --location
+            --proto '=https' --tlsv1.2
+            --retry 3 --retry-all-errors --retry-delay 2
+            --connect-timeout 10 --max-time 120
+          )
+          curl "${curl_opts[@]}" -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl "${curl_opts[@]}" -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
           grep "${TARBALL}" trivy_checksums.txt | sha256sum -c -
           tar -xzf "${TARBALL}" trivy
           sudo install -m 0755 trivy /usr/local/bin/trivy

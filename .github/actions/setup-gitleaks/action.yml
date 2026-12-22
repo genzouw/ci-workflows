@@ -46,8 +46,15 @@ runs:
         TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_${ARCH}.tar.gz"
         BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
 
-        curl --proto '=https' --tlsv1.2 -fsSLO "${BASE_URL}/${TARBALL}"
-        curl --proto '=https' --tlsv1.2 -fsSLo checksums.txt "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+        # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+        curl_opts=(
+          --fail --silent --show-error --location
+          --proto '=https' --tlsv1.2
+          --retry 3 --retry-all-errors --retry-delay 2
+          --connect-timeout 10 --max-time 120
+        )
+        curl "${curl_opts[@]}" -O "${BASE_URL}/${TARBALL}"
+        curl "${curl_opts[@]}" -o checksums.txt "${BASE_URL}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
 
         # grep がヒット 0 件で exit 1 になるため、アセット名が変わった場合もここで失敗する
         # (検証を素通りして未検証のバイナリを実行することはない)。
