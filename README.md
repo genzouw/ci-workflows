@@ -909,8 +909,8 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 
 ## 運用契約（重要）
 
-1. **job の `name` を変更しない。** 呼び出し側では `<スタブjob名> / <本体job名>`（例: `gitleaks / Scan for leaked secrets`）が check context になり、genzouw.com の Terraform（`terraform/environments/github/main.tf` の `common_required_checks`）が必須チェック名として参照している。変更する場合は Terraform と同時に更新すること
-2. `gitleaks` / `trivy` / `zizmor` / `free-policy` には **paths フィルタを付けない**（必須チェックのため、context が報告されないPRが発生するとマージ不能になる）。本リポジトリ自身の `actionlint.yml` の `pull_request` にも、必須チェックにしてもマージを塞がないよう付けない。`actionlint` の呼び出し側スタブは、必須チェックにしない限り `paths` を付けてよい
+1. **job の `name` を変更しない。** 呼び出し側では `<スタブjob名> / <本体job名>`（例: `gitleaks / Scan for leaked secrets`）が check context になり、genzouw.com の Terraform（`terraform/environments/github/main.tf` の `common_required_checks`）が必須チェック名として参照している。本リポジトリ自身の PR ではワークフローを直接実行するため、check context は本体の job 名だけ（例: `typos (spell check)`）になり、同じファイルの `ci-workflows` の定義が参照している。変更する場合は Terraform と同時に更新すること
+2. `gitleaks` / `trivy` / `zizmor` / `free-policy` には **paths フィルタを付けない**（必須チェックのため、context が報告されないPRが発生するとマージ不能になる）。本リポジトリでは `actionlint` / `typos` / `renovate-config-validator` / `semantic-pr` / `dependency-review` も必須チェックのため、これらのワークフローの `pull_request` にも付けない。この 5 本の呼び出し側スタブは、必須チェックにしない限り `paths` を付けてよい
 3. **reusable workflow 側に workflow レベルの `concurrency` を定義しない。** 呼び出し元スタブと同一グループ名になると「Canceling since a deadlock was detected」で startup_failure する。concurrency はスタブ側でのみ定義する
 4. 破壊的変更（job 名変更・チェックの厳格化）はタグのメジャーバージョンを上げる
 5. **破壊的変更には Conventional Commits の `!` または `BREAKING CHANGE:` を必ず付ける。** タグは `auto-tag.yml` がコミットメッセージだけを見て自動採番するため、job 名を変えたのに `!` を付けないと、コミット種別に応じて minor（`feat:` 等）または patch（`fix:` / `ci:` 等）としてリリースされ、呼び出し側の必須チェックが黙って壊れる（後述）
