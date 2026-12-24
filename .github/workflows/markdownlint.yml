@@ -43,9 +43,7 @@ jobs:
           persist-credentials: false
 
       - name: Run markdownlint-cli2
-        # v23.x 以降は Node.js 24 ランタイム要求のため startup_failure する。
-        # GitHub Actions runner が node24 を正式サポートするまで v22.0.0 で固定する。
-        uses: DavidAnson/markdownlint-cli2-action@07035fd053f7be764496c0f8d8f9f41f98305101 # v22.0.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           config: '.markdownlint-cli2.jsonc'
           globs: '**/*.md'

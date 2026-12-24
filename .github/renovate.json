@@ -72,22 +72,6 @@
     },
     {
       "description": [
-        "markdownlint-cli2-action v23 以降は Node.js 24 ランタイムを要求する。",
-        "GitHub Actions runner が node24 を正式サポートするまで major を止める。"
-      ],
-      "matchManagers": [
-        "github-actions"
-      ],
-      "matchPackageNames": [
-        "DavidAnson/markdownlint-cli2-action"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "enabled": false
-    },
-    {
-      "description": [
         "GitHub Actions の更新は 1 PR にまとめる。",
         "本リポジトリは reusable workflow 群で、同じ Action を複数ファイルで参照しているため、",
         "まとめないと同一バージョンの更新が複数 PR に分割される。"
