@@ -716,7 +716,8 @@ knip を使うリポジトリ（`toique` / `hyakuninissyu` / `monopo`）も、�
 
 fallow へ一本化する場合は、`knip.jsonc` の除外を fallow の設定へ移し（`fallow migrate` が knip 設定の変換を持つ）、判定の差を切り分けてから knip を廃止する。
 
-AGENTS.md 1.1 の「既に導入済みのツールと機能が重複する追加」は ci-workflows 自身を対象にした条項である。配布先の knip との重複は、上の理由で認める。
+この併用は、共通章（`templates/AGENTS.common.md` の 1.1）の「導入済みのツールと機能が重複する追加」の禁止に対する例外として、上の理由で認める。
+共通章と各リポジトリの `AGENTS.md` への例外の反映は [#248](https://github.com/genzouw/ci-workflows/issues/248) で扱う。
 
 ### なぜ `command: audit`（変更ファイル限定）なのか
 
