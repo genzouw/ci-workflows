@@ -68,7 +68,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 - 拡張子が `.sh` / `.bash` のファイル（シバンの有無は問わない）
 - 1 行目が `sh` / `bash` / `dash` / `ksh` のシバンのファイル（`#!/bin/sh`、`#!/usr/bin/env bash`、`#!/usr/bin/env -S bash -e` など）
 
-2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。NUL を含むファイルはバイナリとみなし、1 行目がシバンでも対象にしない。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
+2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
 
 対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
 
