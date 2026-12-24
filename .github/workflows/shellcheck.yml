@@ -118,8 +118,8 @@ jobs:
           candidates="$workdir/candidates"
           git ls-files -z -- '*.sh' '*.bash' >"$candidates"
           # git grep はどの行に一致してもファイルを返すため候補の抽出にだけ使い、1 行目かどうかは
-          # 下のループで確かめる。-I でバイナリを除く。NUL を含むファイルに加え、.gitattributes で
-          # -diff / binary を指定したファイルもバイナリ扱いになる。終了コード 1 は「一致なし」。
+          # 下のループで確かめる。-I でバイナリを除く。先頭 8000 バイト以内に NUL を含むファイルに加え、
+          # .gitattributes で -diff / binary を指定したファイルもバイナリ扱いになる。終了コード 1 は「一致なし」。
           rc=0
           git grep -I -l -z -E -e "$shebang_re" >>"$candidates" || rc=$?
           if [ "$rc" -gt 1 ]; then

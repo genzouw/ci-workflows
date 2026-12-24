@@ -205,7 +205,7 @@ printf '#!/usr/bin/env python3\ndef main():\n    print("ok")\n' | put bin/py
 printf '#!/bin/zsh\nrepeat 3 print ok\n' | put bin/zsh-script
 printf '#!/usr/bin/env node\nconst a = () => 1;\n' | put bin/js
 printf '#!/usr/bin/env bashdb\nunused=1\n' | put bin/not-bash
-# 1 行目が sh のシバンでも、NUL を含むファイルはバイナリとして扱う (自己解凍形式など)。
+# 1 行目が sh のシバンでも、先頭 8000 バイト以内に NUL を含むファイルはバイナリとして扱う。
 printf '#!/bin/sh\nunused=1\n\000\001\002' | put dist/installer
 printf '\177ELF\002\001\001\000\000\000' | put dist/binary
 # シバンが 2 行目以降にあるもの (Markdown のコード例など)。
