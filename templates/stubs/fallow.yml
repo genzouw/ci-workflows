@@ -1,4 +1,4 @@
-# 配置条件: TS/JS があり、knip を使っていないリポジトリ。audit は base との比較が前提なので pull_request だけで起動する。
+# 配置条件: TS/JS があるリポジトリ（knip との併用可）。audit は base との比較が前提なので pull_request だけで起動する。
 #
 # 配置先: .github/workflows/fallow.yml
 # <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。

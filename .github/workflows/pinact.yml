@@ -24,7 +24,7 @@ on:
         description: "pin した commit に要求する最小経過日数。0 で経過日数チェックを無効化する。呼び出し元に pinact 設定ファイルがある場合はそちらが優先される。"
         type: number
         required: false
-        default: 7
+        default: 3
   push:
     branches: [main, master]
     paths:
@@ -204,8 +204,8 @@ jobs:
           if [ -n "$config_found" ]; then
             echo "設定ファイルを検出しました: ${config_found} (--min-age は渡しません)"
           else
-            echo "設定ファイルはありません。--min-age ${MIN_AGE:-7} を適用します。"
-            args+=(--min-age "${MIN_AGE:-7}")
+            echo "設定ファイルはありません。--min-age ${MIN_AGE:-3} を適用します。"
+            args+=(--min-age "${MIN_AGE:-3}")
           fi
 
           # 終了コード (pinact v5.0.0 docs/exit_codes.md 準拠):
