@@ -1,0 +1,58 @@
+name: shellcheck-test
+
+# shellcheck.yml が検査の対象にするファイルの列挙を、フィクスチャで検証する (本リポジトリ専用)。
+#
+# shellcheck.yml のセルフテストは本リポジトリの `.sh` を検査するだけで、拡張子の無い
+# スクリプト・他の言語のシバン・バイナリを含むリポジトリでの列挙を一度も通らない。
+# 列挙を誤ると、呼び出し元の job は何も検査しないまま「スキップします」で成功するため、
+# tests/shellcheck.sh で検証する。
+#
+# workflow_call は持たない。テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/shellcheck.yml"
+      - ".github/workflows/shellcheck-test.yml"
+      - "tests/shellcheck.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/shellcheck.yml"
+      - ".github/workflows/shellcheck-test.yml"
+      - "tests/shellcheck.sh"
+  # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
+  # git / yq / shellcheck の挙動が変わると列挙が壊れうる。job は緑のままなので、
+  # paths だけだと次に対象ファイルを触るまで気づけない。
+  schedule:
+    # 毎週月曜 07:47 JST (= 日曜 22:47 UTC)。他の定期実行 (trivy / gitleaks / lychee) の後に置く。
+    # 毎時 0 分は GitHub 側の負荷で遅延・スキップされやすいため、分をずらしている。
+    - cron: "47 22 * * 0"
+  # 定期実行と同じ条件 (main・paths フィルタなし) で手動実行できるようにする。
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  shellcheck-test:
+    name: shellcheck-test (target enumeration fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run shellcheck fixture tests
+        run: |
+          set -euo pipefail
+          # yq と shellcheck はランナー同梱のものを使う (yq は run: の取り出しに使用)。
+          # テストが shellcheck の版を出力する。
+          yq --version
+          bash tests/shellcheck.sh

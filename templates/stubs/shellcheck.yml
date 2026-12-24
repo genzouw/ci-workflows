@@ -1,4 +1,7 @@
-# 配置条件: *.sh か action.yml / action.yaml があるリポジトリ。無ければ置かない（毎回スキップで成功するため）。
+# 配置条件: *.sh / *.bash、sh / bash / dash / ksh のシバンを持つ拡張子の無いスクリプト、
+# action.yml / action.yaml のいずれかがあるリポジトリ。無ければ置かない（毎回スキップで成功するため）。
+#
+# paths の 'bin/**' と '.husky/**' は、拡張子の無いスクリプトの置き場所の例。リポジトリに合わせる。
 #
 # 配置先: .github/workflows/shellcheck.yml
 # <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
@@ -9,6 +12,9 @@ on:
     branches: [main, master]
     paths:
       - '**/*.sh'
+      - '**/*.bash'
+      - 'bin/**'
+      - '.husky/**'
       - '.github/actions/**'
       - '**/action.yml'
       - '**/action.yaml'
@@ -17,6 +23,9 @@ on:
     branches: [main, master]
     paths:
       - '**/*.sh'
+      - '**/*.bash'
+      - 'bin/**'
+      - '.husky/**'
       - '.github/actions/**'
       - '**/action.yml'
       - '**/action.yaml'
