@@ -330,6 +330,13 @@ expect_actions "名前の文字数が同じ非 ASCII の action を、それぞ�
   .github/actions/中国/action.yml .github/actions/日本/action.yml
 
 new_repo
+put_action '-x/action.yml' 'unused=1'
+track
+expect_actions "- で始まるパスの composite action を検査し、warning があれば失敗する" 1 \
+  '-x/action.yml'
+expect_output "- で始まるパスでも、指摘を元の action.yml の行番号で報告する" "-x/action.yml:8:"
+
+new_repo
 put_action action.yml 'echo "ok"'
 put_action 'my actions/a/action.yaml' 'echo "ok"'
 put_action vendor/a/action.yml 'unused=1'

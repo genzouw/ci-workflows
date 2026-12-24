@@ -201,18 +201,19 @@ jobs:
 
           for action in "${actions[@]}"; do
             # yq の失敗を「composite action ではない」と取り違えないよう、代入で受けて失敗させる。
-            using="$(yq -r '.runs.using // ""' "$action")"
+            # - で始まるパスを option と読ませないよう、ファイル名の前に -- を置く (以降の yq も同じ)。
+            using="$(yq -r '.runs.using // ""' -- "$action")"
             [ "$using" = composite ] || continue
 
-            count="$(yq -r '.runs.steps | length' "$action")"
+            count="$(yq -r '.runs.steps | length' -- "$action")"
             for i in $(seq 0 "$((count - 1))"); do
-              has_run="$(yq -r ".runs.steps[$i] | has(\"run\")" "$action")"
+              has_run="$(yq -r ".runs.steps[$i] | has(\"run\")" -- "$action")"
               [ "$has_run" = true ] || continue
 
-              name="$(yq -r ".runs.steps[$i].name // \"steps[$i]\"" "$action")"
-              shell="$(yq -r ".runs.steps[$i].shell // \"\"" "$action")"
-              line="$(yq -r ".runs.steps[$i].run | line" "$action")"
-              style="$(yq -r ".runs.steps[$i].run | style" "$action")"
+              name="$(yq -r ".runs.steps[$i].name // \"steps[$i]\"" -- "$action")"
+              shell="$(yq -r ".runs.steps[$i].shell // \"\"" -- "$action")"
+              line="$(yq -r ".runs.steps[$i].run | line" -- "$action")"
+              style="$(yq -r ".runs.steps[$i].run | style" -- "$action")"
 
               # composite action の `run:` ステップでは `shell:` が必須で、欠落すると
               # 実行時に `Required property is missing: shell` でクラッシュする。
@@ -264,7 +265,7 @@ jobs:
               # (先頭が "shellcheck" で始まる行コメントは shellcheck 側にディレクティブ
               # として誤解釈されるため、あえて言い換えている)。
               # そのため置換後も式の内部にあった改行の数だけ改行を残し、行数を保つ。
-              yq -r ".runs.steps[$i].run" "$action" \
+              yq -r ".runs.steps[$i].run" -- "$action" \
                 | perl -0777 -pe '
                     s/\$\{\{((?:\x27(?:[^\x27]|\x27\x27)*\x27|[^}]|\}[^}])*)\}\}/
                       "GITHUB_EXPRESSION" . ("\n" x ($1 =~ tr|\n||))
