@@ -61,6 +61,8 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 
 `run:` からの抽出時に付与する行番号は元の `action.yml` の行番号と一致するため、報告された位置をそのまま該当行として読める。`shell: python` / `pwsh` などのステップは shellcheck の対象から除外される。
 
+`yq` が読めない `action.yml` / `action.yaml` があれば、対象外にせず job を失敗させる。`vendor/` と `node_modules/` の配下は、大文字小文字を問わず対象外とする。
+
 ### shellcheck が検査するファイル
 
 `shellcheck.yml` の「Run shellcheck」は、追跡ファイルのうち次のどちらかに当たるものを検査する。`vendor/` と `node_modules/` の配下は、大文字小文字を問わず対象外とする。
