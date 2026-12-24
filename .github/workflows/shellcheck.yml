@@ -169,10 +169,20 @@ jobs:
           # `*/action.yml` で `.github/actions/<name>/action.yml` も拾える
           # (free-policy.yml の走査対象と同じ書き方)。
           # サードパーティ由来の vendor / node_modules 配下は上のステップと同様に除外する。
-          mapfile -t actions < <(
-            git ls-files -- 'action.yml' 'action.yaml' '*/action.yml' '*/action.yaml' \
-              | grep -viE '(^|/)(vendor|node_modules)/' || true
-          )
+          #
+          # 上のステップと同じく、git の失敗を「対象なし」と取り違えないよう一時ファイルで受け、
+          # 非 ASCII のパスが引用符付きにならないよう NUL 区切りで扱う。
+          workdir="$(mktemp -d)"
+          git ls-files -z -- 'action.yml' 'action.yaml' '*/action.yml' '*/action.yaml' >"$workdir/candidates"
+
+          actions=()
+          while IFS= read -r -d '' path; do
+            if [[ "${path,,}" =~ (^|/)(vendor|node_modules)/ ]]; then
+              continue
+            fi
+            actions+=("$path")
+          done <"$workdir/candidates"
+
           if [ "${#actions[@]}" -eq 0 ]; then
             echo "composite action 定義が見つかりませんでした。スキップします。"
             exit 0
@@ -183,18 +193,21 @@ jobs:
           # ここでバージョンを出力して不在なら即座に失敗させる。
           yq --version
 
-          workdir="$(mktemp -d)"
           mapping="$workdir/mapping.tsv"
           schema_errors="$workdir/schema-errors.txt"
           : >"$mapping"
           : >"$schema_errors"
+          script_seq=0
 
           for action in "${actions[@]}"; do
-            [ "$(yq -r '.runs.using // ""' "$action")" = composite ] || continue
+            # yq の失敗を「composite action ではない」と取り違えないよう、代入で受けて失敗させる。
+            using="$(yq -r '.runs.using // ""' "$action")"
+            [ "$using" = composite ] || continue
 
             count="$(yq -r '.runs.steps | length' "$action")"
             for i in $(seq 0 "$((count - 1))"); do
-              [ "$(yq -r ".runs.steps[$i] | has(\"run\")" "$action")" = true ] || continue
+              has_run="$(yq -r ".runs.steps[$i] | has(\"run\")" "$action")"
+              [ "$has_run" = true ] || continue
 
               name="$(yq -r ".runs.steps[$i].name // \"steps[$i]\"" "$action")"
               shell="$(yq -r ".runs.steps[$i].shell // \"\"" "$action")"
@@ -228,7 +241,9 @@ jobs:
                 *) offset="$((line - 1))" ;;
               esac
 
-              script="$workdir/$(printf '%s' "${action}__${i}" | tr -c 'A-Za-z0-9._-' '_')"
+              # パスから名前を作ると、非 ASCII を置き換えた結果が別の action と重なりうるため連番にする。
+              script_seq=$((script_seq + 1))
+              script="$workdir/script-$script_seq"
               : >"$script"
               for _ in $(seq 1 "$offset"); do printf '\n' >>"$script"; done
 

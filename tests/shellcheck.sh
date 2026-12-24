@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# ワークフロー shellcheck.yml の「Run shellcheck」が検査の対象にするファイルを、フィクスチャで
-# 検証する。
+# ワークフロー shellcheck.yml の「Run shellcheck」と「Run shellcheck on composite action
+# `run:` blocks」が検査の対象にするファイルを、フィクスチャで検証する。
 #
 # ステップの `run:` を yq で取り出し、一時ディレクトリに作った git リポジトリでそのまま
 # 実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は
@@ -21,18 +21,26 @@ fi
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 workflow="$repo_root/.github/workflows/shellcheck.yml"
-step_name='Run shellcheck'
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-script="$tmp/run-shellcheck.sh"
-STEP_NAME="$step_name" yq -r \
-  '.jobs.shellcheck.steps[] | select(.name == strenv(STEP_NAME)) | .run' "$workflow" > "$script"
-if ! grep -q 'set -euo pipefail' "$script"; then
-  echo "shellcheck.yml から run: を取り出せませんでした (ステップ名: ${step_name})" >&2
-  exit 2
-fi
+# extract_step <ステップ名> <出力先>: ステップの run: を取り出す。
+extract_step() {
+  STEP_NAME="$1" yq -r \
+    '.jobs.shellcheck.steps[] | select(.name == strenv(STEP_NAME)) | .run' "$workflow" > "$2"
+  if ! grep -q 'set -euo pipefail' "$2"; then
+    echo "shellcheck.yml から run: を取り出せませんでした (ステップ名: $1)" >&2
+    exit 2
+  fi
+}
+
+files_script="$tmp/run-shellcheck.sh"
+actions_script="$tmp/run-shellcheck-actions.sh"
+extract_step 'Run shellcheck' "$files_script"
+extract_step 'Run shellcheck on composite action `run:` blocks' "$actions_script"
+# run_step が実行するステップ。
+script="$files_script"
 
 if ! real_shellcheck="$(command -v shellcheck)"; then
   echo "shellcheck が見つかりません" >&2
@@ -271,6 +279,87 @@ EOF
   expect_fail "git ${subcommand} が失敗したらスキップせずに失敗する"
   rm "$tmp/stub/git"
 done
+
+# --- composite action の run: ---
+# 検査に渡るのは一時ファイルなので、対象は出力の「lint 対象:」の行で確かめる。
+script="$actions_script"
+
+# put_action <パス> <run: の 1 行>: run: を 1 つ持つ composite action を書く。
+put_action() {
+  put "$1" << EOF
+name: fixture
+runs:
+  using: composite
+  steps:
+    - name: step
+      shell: bash
+      run: |
+        $2
+EOF
+}
+
+# expect_actions <説明> <期待する終了コード> <action のパス>...: 指定した action だけを
+# (git ls-files の順に) 検査し、その終了コードで終わること。
+expect_actions() {
+  local desc="$1" want_status="$2"
+  shift 2
+  run_step
+  local want got
+  want="$(printf 'lint 対象: %s :: step (shell: bash)\n' "$@")"
+  got="$(grep '^lint 対象: ' <<< "$out" || true)"
+  if [ "$status" -eq "$want_status" ] && [ "$got" = "$want" ]; then
+    report ok "$desc"
+  else
+    report ng "$desc" "期待: 終了コード ${want_status} で、次の action だけを検査: $*"
+  fi
+}
+
+new_repo
+put_action .github/actions/日本/action.yml 'unused=1'
+track
+expect_actions "非 ASCII のパスの composite action を検査し、warning があれば失敗する" 1 \
+  .github/actions/日本/action.yml
+expect_output "指摘を元の action.yml の行番号で報告する" ".github/actions/日本/action.yml:8:"
+
+# 文字数が同じ非 ASCII の名前でも、抽出したスクリプトが上書きし合わないこと。
+new_repo
+put_action .github/actions/中国/action.yml 'unused=1'
+put_action .github/actions/日本/action.yml 'echo "ok"'
+track
+expect_actions "名前の文字数が同じ非 ASCII の action を、それぞれ検査する" 1 \
+  .github/actions/中国/action.yml .github/actions/日本/action.yml
+
+new_repo
+put_action action.yml 'echo "ok"'
+put_action 'my actions/a/action.yaml' 'echo "ok"'
+put_action vendor/a/action.yml 'unused=1'
+put_action web/Node_Modules/a/action.yml 'unused=1'
+printf 'runs:\n  using: node24\n  main: index.js\n' | put js/action.yml
+track
+expect_actions "vendor / node_modules 配下と composite 以外の action は検査しない" 0 \
+  action.yml 'my actions/a/action.yaml'
+
+new_repo
+put_clean lib/a.sh
+track
+expect_skip "action 定義が無ければスキップする"
+
+new_repo
+printf 'runs: [\n' | put broken/action.yml
+track
+expect_fail "yq が読めない action.yml があれば、対象外にせず失敗する"
+
+new_repo
+put_action action.yml 'unused=1'
+track
+cat > "$tmp/stub/git" << 'EOF'
+#!/bin/sh
+echo "fatal: stub" >&2
+exit 128
+EOF
+chmod +x "$tmp/stub/git"
+expect_fail "action の列挙で git ls-files が失敗したら、スキップせずに失敗する"
+rm "$tmp/stub/git"
 
 echo ""
 if [ "$total" -eq 0 ]; then
