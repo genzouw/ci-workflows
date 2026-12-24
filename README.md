@@ -61,6 +61,8 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 
 `run:` からの抽出時に付与する行番号は元の `action.yml` の行番号と一致するため、報告された位置をそのまま該当行として読める。`shell: python` / `pwsh` などのステップは shellcheck の対象から除外される。
 
+`yq` が読めない `action.yml` / `action.yaml` があれば、対象外にせず job を失敗させる。`vendor/` と `node_modules/` の配下は、大文字小文字を問わず対象外とする。
+
 ### shellcheck が検査するファイル
 
 `shellcheck.yml` の「Run shellcheck」は、追跡ファイルのうち次のどちらかに当たるものを検査する。`vendor/` と `node_modules/` の配下は、大文字小文字を問わず対象外とする。
@@ -70,7 +72,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 
 2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。ただし、拡張子もシバンも無いフックは対象にならない。検査したい場合は、1 行目に `#!/usr/bin/env sh` などのシバンを付ける。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。先頭 8000 バイト以内に NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。NUL がそれより後ろにだけあるファイル（シェルのヘッダが長い自己解凍形式のインストーラーなど）は検査する。拡張子の無いそうしたファイルを対象外にしたい場合は、`.gitattributes` で `binary` を指定する。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
 
-対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
+対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」と「Run shellcheck on composite action `run:` blocks」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
 
 ```bash
 bash tests/shellcheck.sh
