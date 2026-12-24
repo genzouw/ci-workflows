@@ -7,9 +7,9 @@ name: lychee
 # サービスの終了やリポジトリのリネームで URL が静かに死ぬ。
 #
 # 公式の lycheeverse/lychee-action は使わず、リリースバイナリを
-# チェックサム検証して導入する。本リポジトリの Actions 許可リスト
-# (allowed_actions: selected) に lycheeverse が含まれておらず、Action 参照は
-# startup_failure になるため。actionlint.yml / trivy.yml と同じ導入方式で揃う。
+# チェックサム検証して導入する。reusable workflow 内の Action には呼び出し元の
+# 許可リストが適用されるため、呼び出し元の設定に左右されないようにする。
+# actionlint.yml / trivy.yml と同じ導入方式で揃う。
 #
 # 外部ホストへ HTTP を出す検査のため、他のワークフローより不安定になりやすい。
 # 既定で再試行と一時エラーの許容を入れているが、恒久的に 4xx を返す

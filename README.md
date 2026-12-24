@@ -4,23 +4,23 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 
 ## 提供ワークフロー
 
-| ワークフロー                    | 内容                                                                              | job 名 (= check context)                                 | paths フィルタ推奨                                                                                                                                          |
-| ------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `gitleaks.yml`                  | シークレット漏洩スキャン（全ブランチ履歴）                                        | `Scan for leaked secrets`                                | なし（常時実行）                                                                                                                                            |
-| `trivy.yml`                     | 脆弱性・設定ミス・シークレットの fs スキャン                                      | `Trivy filesystem scan`                                  | なし（常時実行）                                                                                                                                            |
-| `zizmor.yml`                    | GitHub Actions ワークフローのセキュリティ監査                                     | `zizmor`                                                 | なし（常時実行）                                                                                                                                            |
+| ワークフロー                    | 内容                                                                                  | job 名 (= check context)                                 | paths フィルタ推奨                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks.yml`                  | シークレット漏洩スキャン（全ブランチ履歴）                                            | `Scan for leaked secrets`                                | なし（常時実行）                                                                                                                                            |
+| `trivy.yml`                     | 脆弱性・設定ミス・シークレットの fs スキャン                                          | `Trivy filesystem scan`                                  | なし（常時実行）                                                                                                                                            |
+| `zizmor.yml`                    | GitHub Actions ワークフローのセキュリティ監査                                         | `zizmor`                                                 | なし（常時実行）                                                                                                                                            |
 | `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止 + timeout-minutes 検査 | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
-| `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
-| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
-| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`                                                                                          |
-| `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
-| `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
-| `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                    | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
-| `typos.yml`                     | ソースコード・ドキュメント横断のスペルミス検出                                    | `typos (spell check)`                                    | なし（常時実行）                                                                                                                                            |
-| `semantic-pr.yml`               | PR タイトルの Conventional Commits 準拠を検査（PR 限定）                          | `semantic-pr (conventional commits)`                     | なし（`pull_request` のみ）                                                                                                                                 |
-| `lychee.yml`                    | ドキュメント中のリンク切れ検出（外部 HTTP を伴う）                                | `lychee (broken link check)`                             | `**/*.md`, `**/*.html`, `lychee.toml`                                                                                                                       |
-| `fallow.yml`                    | TS/JS の変更ファイル品質ゲート（未使用コード・重複・複雑度）（PR 限定）           | `fallow (changed-file quality gate)`                     | TS/JS の各拡張子, `**/package.json`, `.fallowrc.*`, `fallow.toml`                                                                                           |
-| `renovate-config-validator.yml` | Renovate 設定 (`renovate.json` 系) の構文検証（設定が無ければスキップ）           | `renovate-config-validator (renovate.json syntax check)` | `renovate.json*`, `.github/renovate.json*`, `.gitlab/renovate.json*`, `.renovaterc*`                                                                        |
+| `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                        | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
+| `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                      | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
+| `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ）     | `ShellCheck (shell script lint)`                         | `**/*.sh`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`                                                                                          |
+| `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                                | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
+| `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                        | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
+| `pinact.yml`                    | Action 参照のアノテーション整合 + リリース経過日数（cooldown）                        | `pinact (action pin verification)`                       | `.github/workflows/**`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, `.pinact.yaml`, `.pinact.yml`, `.github/pinact.yaml`, `.github/pinact.yml` |
+| `typos.yml`                     | ソースコード・ドキュメント横断のスペルミス検出                                        | `typos (spell check)`                                    | なし（常時実行）                                                                                                                                            |
+| `semantic-pr.yml`               | PR タイトルの Conventional Commits 準拠を検査（PR 限定）                              | `semantic-pr (conventional commits)`                     | なし（`pull_request` のみ）                                                                                                                                 |
+| `lychee.yml`                    | ドキュメント中のリンク切れ検出（外部 HTTP を伴う）                                    | `lychee (broken link check)`                             | `**/*.md`, `**/*.html`, `lychee.toml`                                                                                                                       |
+| `fallow.yml`                    | TS/JS の変更ファイル品質ゲート（未使用コード・重複・複雑度）（PR 限定）               | `fallow (changed-file quality gate)`                     | TS/JS の各拡張子, `**/package.json`, `.fallowrc.*`, `fallow.toml`                                                                                           |
+| `renovate-config-validator.yml` | Renovate 設定 (`renovate.json` 系) の構文検証（設定が無ければスキップ）               | `renovate-config-validator (renovate.json syntax check)` | `renovate.json*`, `.github/renovate.json*`, `.gitlab/renovate.json*`, `.renovaterc*`                                                                        |
 
 ## 提供 composite action
 
@@ -130,23 +130,25 @@ jobs:
 
 雛形は、次の配置条件を満たすリポジトリにだけ置く。対象の無い検査を置くと、何も検査しないまま緑になる。
 
-| 雛形                            | 配置条件                                                                                                                      |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `gitleaks.yml`                  | すべてのリポジトリ                                                                                                            |
-| `trivy.yml`                     | すべてのリポジトリ                                                                                                            |
-| `zizmor.yml`                    | すべてのリポジトリ                                                                                                            |
-| `free-policy.yml`               | すべてのリポジトリ                                                                                                            |
-| `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                  |
-| `pinact.yml`                    | すべてのリポジトリ                                                                                                            |
-| `typos.yml`                     | すべてのリポジトリ                                                                                                            |
-| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                             |
-| `hadolint.yml`                  | Dockerfile がある                                                                                                             |
+配布の区分は、配置条件が「すべてのリポジトリ」のワークフローが「全リポジトリに配布する」、それ以外が「条件を満たすリポジトリだけが使う」である。区分は配置の方針で、各リポジトリが現在呼び出していることは意味しない。
+
+| 雛形                            | 配置条件                                                                                                                                          |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gitleaks.yml`                  | すべてのリポジトリ                                                                                                                                |
+| `trivy.yml`                     | すべてのリポジトリ                                                                                                                                |
+| `zizmor.yml`                    | すべてのリポジトリ                                                                                                                                |
+| `free-policy.yml`               | すべてのリポジトリ                                                                                                                                |
+| `actionlint.yml`                | すべてのリポジトリ（呼び出し元のスタブ自体が検査対象になる）                                                                                      |
+| `pinact.yml`                    | すべてのリポジトリ                                                                                                                                |
+| `typos.yml`                     | すべてのリポジトリ                                                                                                                                |
+| `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                                                 |
+| `hadolint.yml`                  | Dockerfile がある                                                                                                                                 |
 | `shellcheck.yml`                | `*.sh` か `action.yml` / `action.yaml` がある。拡張子の無いスクリプトは検査されない（[#173](https://github.com/genzouw/ci-workflows/issues/173)） |
-| `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                               |
-| `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                 |
-| `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                               |
-| `fallow.yml`                    | TS/JS があり、knip を使っていない                                                                                             |
-| `semantic-pr.yml`               | PR タイトルを Conventional Commits にそろえる                                                                                 |
+| `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                                                   |
+| `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                                     |
+| `dependency-review.yml`         | 依存関係を宣言するファイル（`package.json`・`go.mod` など）がある公開リポジトリ                                                                   |
+| `fallow.yml`                    | TS/JS がある（knip との併用可）                                                                                                                   |
+| `semantic-pr.yml`               | PR タイトルを Conventional Commits にそろえる                                                                                                     |
 
 `tests/templates.sh` が、reusable workflow と雛形の対応、雛形の `permissions`、共通章に自動クローズの記述が無いことを検証する（CI は `templates-test.yml`）。
 
@@ -213,7 +215,9 @@ jobs:
 | 目的       | 今あるものの可視化                                         | これから増やすものの遮断                |
 
 `trivy.yml` の脆弱性検査を報告のみにし、misconfig と secret の検査も既定で報告のみにしているのは、既存の負債で CI を赤くしないための意図的な設定である。
-その結果、**脆弱な依存の追加を止める検査は現状ひとつも無い**。本ワークフローがその役割を担う。
+そのため `trivy.yml` だけでは、**脆弱な依存の追加は止まらない**。本ワークフローがその役割を担う。
+ただし効くのは、スタブを置いた（または `actions/dependency-review-action` を独自に使う）リポジトリだけである。
+区分は「条件を満たすリポジトリだけが使う」で、条件は[配置条件の表](#呼び出し元の雛形と-agentsmd-の共通章templates)にある。
 
 GitHub Actions も依存グラフの対象に含まれるため、`package.json` などのマニフェストを持たない
 リポジトリでも `uses:` の更新が検査対象になる。
@@ -365,19 +369,19 @@ pinact の設定ファイルで `files` を絞っても広げても、この範�
 
 ### 閾値の設定
 
-- 既定は **7 日**。スタブ側で `with: { min_age: 3 }` のように上書きできる（`0` で経過日数チェックを無効化）
+- 既定は **3 日**。スタブ側で `with: { min_age: 7 }` のように上書きできる（`0` で経過日数チェックを無効化）
 - 呼び出し元に `.pinact.yaml` / `.github/pinact.yaml` がある場合、`--min-age` は渡さず設定ファイルを優先する
   （CLI フラグは設定ファイルの `rules[].min_age` より優先されるため、渡すと Action 単位の例外指定を握り潰す）
 - **`.github/renovate.json` の `minimumReleaseAge` と同じ値にすること。**
   値がずれていると、Renovate が出した更新 PR が `pinact` の min-age で落ち続ける
 
-次の例は既定の 7 日に合わせたもの。Renovate 側を縮める場合は、`with: { min_age: N }` か
+次の例は既定の 3 日に合わせたもの。Renovate 側の日数を変える場合は、`with: { min_age: N }` か
 `.pinact.yaml` の `min_age.value` も同じ日数にする（本リポジトリは `.github/renovate.json` と `.pinact.yaml` をどちらも 3 日にしている）。
 
 ```json
 // .github/renovate.json
 {
-  "minimumReleaseAge": "7 days"
+  "minimumReleaseAge": "3 days"
 }
 ```
 
@@ -575,12 +579,11 @@ jobs:
 
 ### 公式 Action を使わない理由
 
-本リポジトリの Actions 設定は `allowed_actions: selected`（許可リスト方式）で、
-`lycheeverse` は許可リストに含まれていない。`uses: lycheeverse/lychee-action@<SHA>` は
-ジョブの失敗ではなく **`startup_failure`** になり、チェック自体が出現しない。
+公式 Action ではなく、リリースバイナリを **公式 `.sha256` で検証**してから導入する
+（`actionlint.yml` / `trivy.yml` と同じ方式）。
 
-そのため公式 Action ではなく、リリースバイナリを **公式 `.sha256` で検証**してから導入する
-（`actionlint.yml` / `trivy.yml` と同じ方式）。許可リストの変更を依頼せずに導入できる。
+本リポジトリの Actions 許可リスト（`allowed_actions: selected`）には `lycheeverse/lychee-action` が含まれている。
+ただし reusable workflow 内の Action には呼び出し元の許可リストが適用されるため、バイナリを直接導入すると呼び出し元の設定に左右されない。
 
 ### 不安定さへの対処
 
@@ -701,23 +704,19 @@ jobs:
 
 `typos.yml` は綴り、`markdownlint.yml` は Markdown 構造、`trivy.yml` / `gitleaks.yml` は脆弱性とシークレットを見るもので、いずれもコード品質は扱わない。
 
-### knip を持つリポジトリは当面の配布対象から外す
+### knip との併用
 
-上の比較は ci-workflows 配下の既存ワークフローと「各リポジトリの ESLint」を見たもので、配布先リポジトリの実体を確認すると **2 本が既に knip を持っている**。
+knip を使うリポジトリ（`toique` / `hyakuninissyu` / `monopo`）も、本ワークフローを併用してよい。
+未使用 export・到達不能ファイル・未使用依存の検出は knip と重なるが、重複コードと複雑度の判定は knip に無いためである。
 
-| リポジトリ      | knip                                                         |
-| --------------- | ------------------------------------------------------------ |
-| `toique`        | `.github/workflows/knip.yml` / `package.json` に `knip` 依存 |
-| `hyakuninissyu` | 同上 + `knip.jsonc`                                          |
+併用には次の負担がある。
 
-knip は未使用 export・到達不能ファイル・未使用依存を検出するツールで、fallow の dead-code 検出と守備範囲が正面から重なる。重なったまま両方を回すと困ることが 2 つある。
+- fallow は `knip.jsonc` を読まないため、「これは未使用ではない」という除外は両方の設定に書く
+- 両者の dead-code の判定は一致するとは限らない
 
-1. **誤検知の除外設定が二重管理になる。** knip の除外は `knip.jsonc` の `entry` / `project` / `ignoreDependencies` に積み上がっているが、fallow はこのファイルを読まない。同じ「これは未使用ではない」という事実を 2 つの設定ファイルで維持することになる
-2. **両者の判定が既に食い違っている。** 上表のとおり hyakuninissyu はフルスキャンで dead-code 75 件だが、knip は緑のままである。この 75 件が本物の負債なのか `knip.jsonc` で意図的に除外されている対象なのかを切り分けないまま配布すると、開発者は 2 つのツールの言い分を毎 PR で突き合わせることになる
+fallow へ一本化する場合は、`knip.jsonc` の除外を fallow の設定へ移し（`fallow migrate` が knip 設定の変換を持つ）、判定の差を切り分けてから knip を廃止する。
 
-**判断: `toique` / `hyakuninissyu` は当面の配布対象から外す。** 配布先は knip を持たない `monopo` / `kakezan-manabo` / `dice-api` とする。将来 fallow へ寄せる場合は `knip.jsonc` の除外を fallow の設定へ移す作業（`fallow migrate` が knip 設定の変換を持つ）と、上記 75 件の切り分けを済ませてから、knip の廃止と同時に行う。
-
-なお AGENTS.md 1.1 の「既に導入済みのツールと機能が重複する追加」は ci-workflows 自身を対象にした条項だが、reusable workflow は配布した瞬間に配布先へ実質同じ状況を生むため、ここでも同じ基準で判断している。
+AGENTS.md 1.1 の「既に導入済みのツールと機能が重複する追加」は ci-workflows 自身を対象にした条項である。配布先の knip との重複は、上の理由で認める。
 
 ### なぜ `command: audit`（変更ファイル限定）なのか
 
@@ -777,10 +776,10 @@ jobs:
 
 ### 入力
 
-| 入力             | 既定   | 用途                                                                                    |
-| ---------------- | ------ | --------------------------------------------------------------------------------------- |
+| 入力             | 既定   | 用途                                                                                            |
+| ---------------- | ------ | ----------------------------------------------------------------------------------------------- |
 | `version`        | `""`   | fallow CLI のバージョン。空なら本ワークフロー側の既定値（`FALLOW_DEFAULT_VERSION`、SSoT）を使う |
-| `fail_on_issues` | `true` | `false` にすると指摘があっても job は成功する（段階導入用）                             |
+| `fail_on_issues` | `true` | `false` にすると指摘があっても job は成功する（段階導入用）                                     |
 
 `version` 入力そのものの既定値は空文字で、実際に使われるバージョンは `.github/workflows/fallow.yml` の job の `env` にある `FALLOW_DEFAULT_VERSION` が持つ。**バージョンのリテラルをこの表に書かない**のは、Renovate が更新するのはワークフロー側だけで、README が古い値を指し続けるのを避けるため。現在の値は [`fallow.yml` の `FALLOW_DEFAULT_VERSION`](.github/workflows/fallow.yml) を参照すること。
 
@@ -877,12 +876,12 @@ fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は run
 
 ### 仕様
 
-| 項目               | 内容                                                                                                                                                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 項目               | 内容                                                                                                                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | バージョン         | 既定値は workflow の job の `env` にある `RENOVATE_DEFAULT_VERSION`（`inputs.version` で上書き可）。SHA ピンできない npm 経由の取得のため、この既定値が単一の信頼できる情報源 |
-| 判定               | `--strict`。非推奨オプションなどの警告も失敗にする                                                                                                                   |
-| Node.js            | 既定の版の renovate の engines に合わせた版を `actions/setup-node` で入れる（版は workflow にだけ書く。`inputs.version` で上書きしても変わらない）                   |
-| install スクリプト | `--ignore-scripts` で実行しない。ただし RE2 で正規表現（`matchStrings` など）を検証するため、`re2` だけ `npm rebuild` で有効化する。RE2 を読み込めなければ失敗にする |
+| 判定               | `--strict`。非推奨オプションなどの警告も失敗にする                                                                                                                            |
+| Node.js            | 既定の版の renovate の engines に合わせた版を `actions/setup-node` で入れる（版は workflow にだけ書く。`inputs.version` で上書きしても変わらない）                            |
+| install スクリプト | `--ignore-scripts` で実行しない。ただし RE2 で正規表現（`matchStrings` など）を検証するため、`re2` だけ `npm rebuild` で有効化する。RE2 を読み込めなければ失敗にする          |
 
 - バージョンの更新は Renovate が行う（`RENOVATE_DEFAULT_VERSION` の直前の `# renovate: datasource=npm depName=renovate` の注釈を `.github/renovate.json` の `customManagers` が拾う。`minimumReleaseAge` もこの PR に効く）。バージョンは workflow の `RENOVATE_DEFAULT_VERSION` にだけ書く（README には数値を書かない）
 - 検出したファイルだけを引数に渡し、`--no-global` で repo config として検証する。`--no-global` が無いと global config として検証され、repo config に対して誤検知する。引数を渡さないと `package.json` 内の `renovate` キーまで検証対象になり、上記の対象外の方針と食い違うため
