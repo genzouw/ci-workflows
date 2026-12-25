@@ -95,21 +95,33 @@ jobs:
           # ファイルをパスで除外すると、呼び出し側リポジトリの同名スタブも
           # 除外されて盲点になるため、self-match は検出パターン側で回避する
           # (`secret[s]` のように文字クラスへ分解する)。
-          mapfile -t targets < <(
-            git ls-files -- \
-              '.github/*.yml' '.github/*.yaml' '.github/*.json' '.github/*.json5' \
-              'renovate.json' 'renovate.json5' \
-              '.renovaterc' '.renovaterc.json' '.renovaterc.json5' \
-              'action.yml' 'action.yaml' '*/action.yml' '*/action.yaml' || true
-          )
+          #
+          # git の失敗を「対象なし」と取り違えないよう、プロセス置換を使わず一時ファイルで受ける。
+          # パスは NUL 区切りで扱う (改行区切りだと非 ASCII のパスが引用符付きで出力される)。
+          work="$(mktemp -d)"
+          git ls-files -z -- \
+            '.github/*.yml' '.github/*.yaml' '.github/*.json' '.github/*.json5' \
+            'renovate.json' 'renovate.json5' \
+            '.renovaterc' '.renovaterc.json' '.renovaterc.json5' \
+            'action.yml' 'action.yaml' '*/action.yml' '*/action.yaml' >"$work/targets"
+          mapfile -d '' -t targets <"$work/targets"
           if [ "${#targets[@]}" -eq 0 ]; then
             echo "走査対象の CI 定義ファイルが見つかりませんでした。スキップします。"
             exit 0
           fi
+          # 改行 (CR を含む) のあるパスをそのまま出力すると、行頭にワークフローコマンドを
+          # 差し込める。ファイル名はログに出さずに拒否する。
+          for file in "${targets[@]}"; do
+            case "${file}" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::改行を含むファイル名は検査できません。ファイル名を変えてください。"
+                exit 1
+                ;;
+            esac
+          done
           printf '走査対象: %s\n' "${targets[@]}"
           echo ""
 
-          work="$(mktemp -d)"
           findings="$work/findings"
           : > "$findings"
           # 行内マーカーでは除外できない違反 (drop_marked が記録する)。

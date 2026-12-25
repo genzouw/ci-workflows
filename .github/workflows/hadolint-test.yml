@@ -1,0 +1,51 @@
+name: hadolint-test
+
+# hadolint.yml が検査の対象にする Dockerfile の列挙を、フィクスチャで検証する (本リポジトリ専用)。
+#
+# hadolint.yml のセルフテストは、本リポジトリに Dockerfile が無いためスキップの分岐しか通らない。
+# 失敗の経路は一度も通らないため、tests/hadolint.sh で検証する。
+#
+# workflow_call は持たない。テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hadolint.yml"
+      - ".github/workflows/hadolint-test.yml"
+      - "tests/hadolint.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/hadolint.yml"
+      - ".github/workflows/hadolint-test.yml"
+      - "tests/hadolint.sh"
+  # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
+  # git / yq の挙動が変わると列挙が壊れうるため。
+  schedule:
+    # 毎週月曜 07:57 JST。毎時 0 分は GitHub 側の負荷で遅延・スキップされやすいため、分をずらしている。
+    - cron: "57 22 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hadolint-test:
+    name: hadolint-test (target enumeration fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run hadolint fixture tests
+        run: |
+          set -euo pipefail
+          yq --version
+          bash tests/hadolint.sh

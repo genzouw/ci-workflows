@@ -284,6 +284,33 @@ put "$empty" README.md <<'EOF'
 EOF
 init_repo "$empty"
 
+# 非 ASCII のパスに違反があるリポジトリ。
+nonascii="$tmp/nonascii"
+put "$nonascii" '日本/action.yml' <<'EOF'
+name: fixture
+runs:
+  using: composite
+  steps:
+    - run: echo "${{ secrets.DEPLOY_HOST }}"
+      shell: bash
+EOF
+init_repo "$nonascii"
+# 実行する人の git 設定によらず、-z が無いと引用符付きになる既定の状態で検証する。
+git -C "$nonascii" config core.quotePath true
+
+# パスに改行 (LF / CR) があるリポジトリ。パスの後半がワークフローコマンドになる名前にする。
+newline_lf="$tmp/newline-lf"
+put "$newline_lf" $'.github/x\n::warning::injected.yml' <<'EOF'
+name: fixture
+EOF
+init_repo "$newline_lf"
+
+newline_cr="$tmp/newline-cr"
+put "$newline_cr" $'.github/x\r::warning::injected.yml' <<'EOF'
+name: fixture
+EOF
+init_repo "$newline_cr"
+
 # --- 実行と照合 -----------------------------------------------------------
 
 out=""
@@ -555,6 +582,24 @@ key .github/workflows/ci.yml:14
 key .github/workflows/ci.yml:15
 "
 
+  # --- 非 ASCII のパス ---
+  run_scan "$nonascii"
+  expect_hits "非 ASCII のパス: ファイルを開いて違反を検出する" 1 'ref 日本/action.yml:5'
+
+  # --- 改行を含むパス ---
+  local newline_repo
+  for newline_repo in "$newline_lf" "$newline_cr"; do
+    run_scan "$newline_repo"
+    expect_output "${newline_repo##*/}: 改行を含むパスは拒否する" 1 '改行を含むファイル名'
+    if [[ "$out" == *injected* ]]; then
+      report ng "${newline_repo##*/}: ファイル名をログに出さない" "期待: 出力にファイル名を含まない"
+    else
+      report ok "${newline_repo##*/}: ファイル名をログに出さない"
+    fi
+    run_scan "$newline_repo" ENFORCE=false
+    expect_output "${newline_repo##*/}: enforce: false でも拒否する" 1 '改行を含むファイル名'
+  done
+
   # --- 違反なし・走査対象なし ---
   run_scan "$clean"
   expect_output "違反なし: 成功する" 0 '検出されませんでした'
@@ -609,6 +654,14 @@ EOF
   run_path="$tmp/stub-grep:$saved_path"
   run_scan "$clean"
   expect_abort "grep が異常終了したら job が失敗する"
+  run_path="$saved_path"
+
+  mkdir -p "$tmp/stub-git"
+  printf '#!/bin/sh\nexit 128\n' > "$tmp/stub-git/git"
+  chmod +x "$tmp/stub-git/git"
+  run_path="$tmp/stub-git:$saved_path"
+  run_scan "$clean"
+  expect_abort "git ls-files が失敗したら、スキップせずに job が失敗する"
   run_path="$saved_path"
 }
 

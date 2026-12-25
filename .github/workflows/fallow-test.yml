@@ -1,0 +1,51 @@
+name: fallow-test
+
+# fallow.yml の TS/JS ソースの検出を、フィクスチャで検証する (本リポジトリ専用)。
+#
+# fallow.yml のセルフテストは、本リポジトリに TS/JS が無いためスキップの分岐しか通らない。
+# 失敗の経路は一度も通らないため、tests/fallow.sh で検証する。
+#
+# workflow_call は持たない。テストスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/fallow.yml"
+      - ".github/workflows/fallow-test.yml"
+      - "tests/fallow.sh"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/fallow.yml"
+      - ".github/workflows/fallow-test.yml"
+      - "tests/fallow.sh"
+  # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
+  # git / yq の挙動が変わると列挙が壊れうるため。
+  schedule:
+    # 毎週月曜 08:07 JST。毎時 0 分は GitHub 側の負荷で遅延・スキップされやすいため、分をずらしている。
+    - cron: "7 23 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fallow-test:
+    name: fallow-test (target enumeration fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run fallow fixture tests
+        run: |
+          set -euo pipefail
+          yq --version
+          bash tests/fallow.sh

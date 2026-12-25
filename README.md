@@ -70,7 +70,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 - 拡張子が `.sh` / `.bash` のファイル（シバンの有無は問わない）
 - 1 行目が `sh` / `bash` / `dash` / `ksh` のシバンのファイル（`#!/bin/sh`、`#!/usr/bin/env bash`、`#!/usr/bin/env -S bash -e` など）
 
-2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。ただし、拡張子もシバンも無いフックは対象にならない。検査したい場合は、1 行目に `#!/usr/bin/env sh` などのシバンを付ける。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。先頭 8000 バイト以内に NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。NUL がそれより後ろにだけあるファイル（シェルのヘッダが長い自己解凍形式のインストーラーなど）は検査する。拡張子の無いそうしたファイルを対象外にしたい場合は、`.gitattributes` で `binary` を指定する。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
+2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。ただし、拡張子もシバンも無いフックは対象にならない。検査したい場合は、1 行目に `#!/usr/bin/env sh` などのシバンを付ける。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。先頭 8000 バイト以内に NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。NUL がそれより後ろにだけあるファイル（シェルのヘッダが長い自己解凍形式のインストーラーなど）は検査する。拡張子の無いそうしたファイルを対象外にしたい場合は、`.gitattributes` で `binary` を指定する。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。検査対象（composite action の定義を含む）のパスに改行があれば、ファイル名をログに出さずに job を失敗させる。
 
 対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」と「Run shellcheck on composite action `run:` blocks」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
 
@@ -474,6 +474,9 @@ Dockerfile が無ければ何もせず成功する。
 既定の `false` では、`Run hadolint` ステップに `continue-on-error` が付き、指摘があってもジョブは成功する。
 その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
 `continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
+検査対象を列挙する `List Dockerfiles` ステップにも付けないため、`git ls-files` が失敗した場合と、Dockerfile のパスに改行が含まれる場合は `fail: false` でもジョブが失敗する。
+
+検査対象の列挙は `tests/hadolint.sh` で検証し、`hadolint-test.yml` が CI で実行する。
 
 指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
 
@@ -691,6 +694,7 @@ bash tests/free-policy.sh
 
 - `enforce`（boolean、既定 `true`）を `false` にすると、違反を検出しても job は成功し `::warning::` のみを出す。新規導入時は `false` で誤検知を観察し、問題がなければ `true`（既定）へ切り替える。警告のみで成功した場合は、ジョブサマリにもその旨を出す
 - ただし、**マーカーでも `allowed_secrets` でも除外できない違反（下の 2 項目: プロバイダ名付きの鍵名・課金可能な API のホスト名を含む行、動的な添字や `secrets` コンテキスト全体の参照）が 1 行でもあれば、`enforce: false` でも job は失敗する**。除外する手段が無い違反は、観察しても「該当の処理を CI から取り除く」以外の結論にならないため。通してしまうと、マーカーで通せなくした行を、スタブに `enforce: false` を 1 行足すだけで通せる。`enforce: false` で観察できるのは、マーカーか `allowed_secrets` で除外できる種類の検出だけである
+- 走査対象のパスに改行（CR を含む）が含まれる場合も、ファイル名をログに出さずに `enforce: false` でも job を失敗させる
 - 正当な例外は、対象行に `free-policy: allow <理由>` を含むコメントを書くことで除外する。別ファイルの allowlist ではなく行内マーカー方式にしているのは、例外の追加が必ず差分レビューに現れるようにするため
 - ただし、**プロバイダ名付きの鍵名（`OPENAI_API_KEY` など）か、課金可能な API のホスト名（`api.openai.com` など）を含む行は、マーカーを付けても除外されない**。`AGENTS.md` が名指しで MUST NOT としている鍵を、マーカー 1 つで通せないようにするため（失敗時のログがマーカーを案内するので、制限が無いと CI を通したいエージェントがそのまま足せてしまう）。鍵名・Secret 名・ホスト名は大文字小文字を区別せずに照合する（小文字で書いた `openai_api_key` も `OPENAI_API_KEY` と同じく扱う）。プロバイダ名は識別子の先頭か `_` の直後から始まる場合だけ合致する。`ALEXA_REFRESH_TOKEN`（`EXA` を名前の途中に含むだけ）のような鍵は、プロバイダ名付きの鍵名として扱わない（検出 2 に出ず、`allowed_secrets` にも指定できる）。一方、`MY_HF_TOKEN` のように接頭辞の後ろに `_` を挟んだ名前はプロバイダ名付きの鍵名として扱う
 - 判定は変数名とホスト名だけを見て、値は見ない。ランナー上のローカル LLM（Ollama / llama.cpp）に向ける場合も、`OPENAI_BASE_URL: http://localhost:11434/v1` や `OPENAI_API_KEY: ollama` のようにプロバイダ名付きの変数名を書いた行は、マーカーでも `allowed_secrets` でも除外できない。`run:` の中で別名から詰め替える行（`export OPENAI_BASE_URL="$LLM_BASE_URL"`）も走査対象なので同じく違反になる。ワークフローにはプロバイダ名を含まない変数名（`LLM_BASE_URL` など）だけを書き、クライアントへは引数で渡すか、走査対象外のスクリプト（`.github/` の外に置いたシェルスクリプトなど）の中で設定する
@@ -803,6 +807,8 @@ jobs:
   fallow:
     uses: genzouw/ci-workflows/.github/workflows/fallow.yml@<full-commit-SHA> # vX.Y.Z
 ```
+
+TS/JS のソースの検出は `tests/fallow.sh` で検証し、`fallow-test.yml` が CI で実行する。
 
 ### 入力
 
