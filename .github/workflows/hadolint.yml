@@ -80,6 +80,15 @@ jobs:
           # Run hadolint は何もせず終わるため、ここで実行しないと起動できない版でも CI が通る。
           ./hadolint --version
 
+      # 列挙は Run hadolint と分け、continue-on-error を付けない。列挙の失敗まで
+      # 握りつぶすと、何も検査しないまま fail: false の呼び出し元の job が成功するため。
+      - name: List Dockerfiles
+        run: |
+          set -eu
+          # git の失敗を「対象なし」と取り違えないよう、プロセス置換を使わず一時ファイルで受ける。
+          # パスは NUL 区切りで扱う (改行区切りだと非 ASCII のパスが引用符付きで出力される)。
+          git ls-files -z -- '*Dockerfile' '*Dockerfile.*' >"${RUNNER_TEMP}/dockerfiles"
+
       - name: Run hadolint
         id: lint
         # 既定では赤検知にしない。指摘を片付けた呼び出し元は fail: true で赤検知に切り替える。
@@ -91,7 +100,7 @@ jobs:
         run: |
           set -eu
           # リポジトリ内の全 Dockerfile を対象に lint する。
-          mapfile -t dockerfiles < <(git ls-files '*Dockerfile' '*Dockerfile.*')
+          mapfile -d '' -t dockerfiles <"${RUNNER_TEMP}/dockerfiles"
           if [ "${#dockerfiles[@]}" -eq 0 ]; then
             echo "Dockerfile が見つかりませんでした。スキップします。"
             exit 0

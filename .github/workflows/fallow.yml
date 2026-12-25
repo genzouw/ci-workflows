@@ -100,12 +100,13 @@ jobs:
           # TS/JS を持たないリポジトリから呼ばれても落ちないようにする
           # (hadolint.yml / shellcheck.yml と同じ「対象が無ければスキップ」方式)。
           # 本リポジトリ自身のセルフテストもこの分岐でスキップされる。
-          mapfile -t sources < <(
-            git ls-files \
-              '*.ts' '*.tsx' '*.mts' '*.cts' \
-              '*.js' '*.jsx' '*.mjs' '*.cjs' \
-              '*.vue' '*.svelte' || true
-          )
+          # git の失敗を「対象なし」と取り違えないよう、プロセス置換を使わず一時ファイルで受ける。
+          candidates="$(mktemp)"
+          git ls-files -z -- \
+            '*.ts' '*.tsx' '*.mts' '*.cts' \
+            '*.js' '*.jsx' '*.mjs' '*.cjs' \
+            '*.vue' '*.svelte' >"$candidates"
+          mapfile -d '' -t sources <"$candidates"
           if [ "${#sources[@]}" -eq 0 ]; then
             echo "TypeScript / JavaScript のソースが見つかりませんでした。スキップします。"
             echo 'found=false' >> "$GITHUB_OUTPUT"

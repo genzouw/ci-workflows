@@ -474,6 +474,7 @@ Dockerfile が無ければ何もせず成功する。
 既定の `false` では、`Run hadolint` ステップに `continue-on-error` が付き、指摘があってもジョブは成功する。
 その場合も、警告のアノテーションとジョブサマリーに指摘があったことを出す。
 `continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
+検査対象を列挙する `List Dockerfiles` ステップにも付けないため、`git ls-files` が失敗した場合は `fail: false` でもジョブが失敗する。
 
 指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
 
