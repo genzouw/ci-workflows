@@ -88,6 +88,18 @@ jobs:
           # git の失敗を「対象なし」と取り違えないよう、プロセス置換を使わず一時ファイルで受ける。
           # パスは NUL 区切りで扱う (改行区切りだと非 ASCII のパスが引用符付きで出力される)。
           git ls-files -z -- '*Dockerfile' '*Dockerfile.*' >"${RUNNER_TEMP}/dockerfiles"
+          # 改行 (CR を含む) のあるパスをそのまま出力すると、行頭にワークフローコマンドを
+          # 差し込める。ファイル名はログに出さずに拒否する。Run hadolint で拒否すると
+          # continue-on-error で成功扱いになるため、このステップで行う。
+          mapfile -d '' -t dockerfiles <"${RUNNER_TEMP}/dockerfiles"
+          for file in "${dockerfiles[@]}"; do
+            case "${file}" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::改行を含むファイル名は検査できません。ファイル名を変えてください。"
+                exit 1
+                ;;
+            esac
+          done
 
       - name: Run hadolint
         id: lint
