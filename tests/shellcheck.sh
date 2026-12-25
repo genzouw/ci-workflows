@@ -280,6 +280,28 @@ EOF
   rm "$tmp/stub/git"
 done
 
+# パスの後半がワークフローコマンドになる名前を、ログに出さずに拒否すること。
+# expect_rejected_newline <説明>: 直前に作ったリポジトリでステップが拒否すること。
+expect_rejected_newline() {
+  expect_fail "$1"
+  expect_output "$1 (理由を出す)" "改行を含むファイル名"
+  if [[ "$out" == *injected* ]]; then
+    report ng "$1 (ファイル名を出さない)" "期待: 出力にファイル名を含まない"
+  else
+    report ok "$1 (ファイル名を出さない)"
+  fi
+}
+
+new_repo
+put_warning $'x\n::warning::injected.sh'
+track
+expect_rejected_newline "LF を含むパスのスクリプトは拒否する"
+
+new_repo
+put_warning $'x\r::warning::injected.sh'
+track
+expect_rejected_newline "CR を含むパスのスクリプトは拒否する"
+
 # --- composite action の run: ---
 # 検査に渡るのは一時ファイルなので、対象は出力の「lint 対象:」の行で確かめる。
 script="$actions_script"
@@ -345,6 +367,11 @@ printf 'runs:\n  using: node24\n  main: index.js\n' | put js/action.yml
 track
 expect_actions "vendor / node_modules 配下と composite 以外の action は検査しない" 0 \
   action.yml 'my actions/a/action.yaml'
+
+new_repo
+put_action $'x\n::warning::injected/action.yml' 'echo "ok"'
+track
+expect_rejected_newline "LF を含むパスの composite action は拒否する"
 
 new_repo
 put_clean lib/a.sh

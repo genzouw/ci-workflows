@@ -141,6 +141,14 @@ jobs:
                 [[ "$first" =~ $shebang_re ]] || continue
                 ;;
             esac
+            # 改行 (CR を含む) のあるパスをそのまま出力すると、行頭にワークフローコマンドを
+            # 差し込める。ファイル名はログに出さずに拒否する。
+            case "$path" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::改行を含むファイル名は検査できません。ファイル名を変えてください。"
+                exit 1
+                ;;
+            esac
             scripts+=("$path")
           done <"$workdir/sorted"
 
@@ -180,6 +188,13 @@ jobs:
             if [[ "${path,,}" =~ (^|/)(vendor|node_modules)/ ]]; then
               continue
             fi
+            # 上のステップと同じく、改行を含むパスはファイル名を出さずに拒否する。
+            case "$path" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::改行を含むファイル名は検査できません。ファイル名を変えてください。"
+                exit 1
+                ;;
+            esac
             actions+=("$path")
           done <"$workdir/candidates"
 
