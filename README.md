@@ -70,7 +70,7 @@ composite action は `.github/workflows/**` の外にあるため、ワークフ
 - 拡張子が `.sh` / `.bash` のファイル（シバンの有無は問わない）
 - 1 行目が `sh` / `bash` / `dash` / `ksh` のシバンのファイル（`#!/bin/sh`、`#!/usr/bin/env bash`、`#!/usr/bin/env -S bash -e` など）
 
-2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。ただし、拡張子もシバンも無いフックは対象にならない。検査したい場合は、1 行目に `#!/usr/bin/env sh` などのシバンを付ける。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。先頭 8000 バイト以内に NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。NUL がそれより後ろにだけあるファイル（シェルのヘッダが長い自己解凍形式のインストーラーなど）は検査する。拡張子の無いそうしたファイルを対象外にしたい場合は、`.gitattributes` で `binary` を指定する。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。
+2 つ目は、`bin/` 配下の CLI や husky のフックのように、拡張子を付けないスクリプトを検査するためである。ただし、拡張子もシバンも無いフックは対象にならない。検査したい場合は、1 行目に `#!/usr/bin/env sh` などのシバンを付ける。shellcheck は、拡張子の無いファイルの方言をシバンから判定する。shellcheck が対応していない zsh や、Python・Node.js などのシバンのファイルは対象にしない。先頭 8000 バイト以内に NUL を含むファイルと、`.gitattributes` で `-diff` / `binary` を指定したファイルはバイナリとみなし、1 行目がシバンでも対象にしない（拡張子が `.sh` / `.bash` のファイルは、この場合も検査する）。NUL がそれより後ろにだけあるファイル（シェルのヘッダが長い自己解凍形式のインストーラーなど）は検査する。拡張子の無いそうしたファイルを対象外にしたい場合は、`.gitattributes` で `binary` を指定する。どちらにも当たるファイルが無ければ、探した条件をログに出してスキップし、job は成功する。検査対象（composite action の定義を含む）のパスに改行があれば、ファイル名をログに出さずに job を失敗させる。
 
 対象の列挙は `tests/shellcheck.sh` で検証する。「Run shellcheck」と「Run shellcheck on composite action `run:` blocks」の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）で実行して、shellcheck に渡したファイルと終了コードを期待値と突き合わせる。shellcheck は実物を使い、warning で job が失敗することまで確かめる。
 
@@ -476,6 +476,8 @@ Dockerfile が無ければ何もせず成功する。
 `continue-on-error` をジョブでなくステップに付けているのは、hadolint のインストール失敗まで成功扱いにしないためである。
 検査対象を列挙する `List Dockerfiles` ステップにも付けないため、`git ls-files` が失敗した場合と、Dockerfile のパスに改行が含まれる場合は `fail: false` でもジョブが失敗する。
 
+検査対象の列挙は `tests/hadolint.sh` で検証し、`hadolint-test.yml` が CI で実行する。
+
 指摘を片付けたリポジトリは、スタブで `fail: true` を指定して赤検知に切り替える。
 
 ```yaml
@@ -669,6 +671,8 @@ jobs:
 
 ### 検出ロジックのテスト
 
+走査対象のパスに改行が含まれる場合は、ファイル名をログに出さずに `enforce: false` でも job を失敗させる。
+
 検出ロジックは `tests/free-policy.sh` で検証する。`free-policy.yml` の `run:` を `yq` で取り出し、実行時に生成したフィクスチャ（一時ディレクトリの git リポジトリ）に対して実行して、終了コードと検出行を期待値と突き合わせる。`free-policy.yml` 自身のセルフスキャンは inputs が常に空で、違反を検出する経路と `allowed_secrets` を渡した経路を通らないため、別に用意している。
 
 ```bash
@@ -804,6 +808,8 @@ jobs:
   fallow:
     uses: genzouw/ci-workflows/.github/workflows/fallow.yml@<full-commit-SHA> # vX.Y.Z
 ```
+
+TS/JS のソースの検出は `tests/fallow.sh` で検証し、`fallow-test.yml` が CI で実行する。
 
 ### 入力
 
