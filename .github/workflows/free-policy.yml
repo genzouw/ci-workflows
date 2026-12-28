@@ -228,12 +228,14 @@ jobs:
           #
           # Secret 名とホスト名は大文字小文字を区別しないため、行を大文字 / 小文字に
           # 揃えてから照合する (小文字で書いた Secret 名で擦り抜けられないようにする)。
-          # 照合するのは行の内容だけで、検出行の先頭の「パス:行番号:」は外す。パスまで
+          # 照合するのは行の内容だけで、パスと行番号は含めない。パスまで
           # 照合すると、ファイル名がプロバイダ名付きのパターンに合致するファイル
           # (プロバイダ名付きの鍵名をそのままファイル名にしたものなど) では、行の内容に
           # 関係なくマーカーが 1 行も効かなくなる。ファイル名の実例を書かないのは、
           # 本ワークフロー自身も走査対象で、書いた名前が検出 2 に合致するため。
-          # パスに `:` を含む場合は前置を外せず、パスも照合の対象に残る (除外が減る側)。
+          # 検出行は「パス<CR>行番号:内容」の形で受け取り、「パス:行番号:内容」に直して出力する。
+          # 区切りに `:` を使うと、`:` を含むパスの終わりを決められない。CR を含むパスは
+          # 走査の前に拒否しているため、最初の CR が必ずパスの終わりになる。
           # パターンは -v ではなく環境変数で渡す。-v はバックスラッシュをエスケープとして
           # 解釈するため、host_pattern の `\.` が崩れる。
           # awk が異常終了した場合は、呼び出し側の代入で set -e が効いて job が失敗する。
@@ -254,8 +256,10 @@ jobs:
                 $0 = substr($0, tab + 1)
               }
               {
-                body = $0
-                sub(/^[^:]*:[0-9]+:/, "", body)
+                cr = index($0, "\r")
+                body = substr($0, cr + 1)
+                if (cr) $0 = substr($0, 1, cr - 1) ":" body
+                sub(/^[0-9]+:/, "", body)
                 joined = toupper(body)
                 gsub(/-/, "_", joined)
                 gsub(ENVIRON["CACHE_KEY"], "_CACHE", joined)
@@ -376,7 +380,7 @@ jobs:
             }
             # 種別を行頭に付けて出力する (drop_marked が種別を見て、マーカーで除外できるかを決める)。
             v = violates(expr)
-            if (v) print (v == 2 ? "dynamic" : "static") "\t" fname ":" FNR ":" $0
+            if (v) print (v == 2 ? "dynamic" : "static") "\t" fname "\r" FNR ":" $0
           }
           AWK
 
@@ -397,8 +401,10 @@ jobs:
           # grep は 1 件も合致しないと 1 を返すので、1 だけを「違反なし」として許す。
           # 2 以上 (走査対象を読めないなど) は job を失敗させる。
           # 引数は grep のオプションとパターン (-e) をそのまま渡す。
+          # パスの直後は --null で NUL にし、drop_marked が読む CR に置き換える
+          # (コマンド置換は NUL を捨てるため、NUL のままでは変数に受けられない)。
           scan_lines() {
-            grep -HnEI "$@" -- "${targets[@]}" || [ "$?" -eq 1 ]
+            { grep -HnEI --null "$@" -- "${targets[@]}" || [ "$?" -eq 1 ]; } | tr '\0' '\r'
           }
           raw="$(scan_lines -e "^[[:space:]]*-?[[:space:]]*[\"']?secret[s][\"']?[[:space:]]*:[[:space:]]*inherit")"
           hits="$(printf '%s\n' "$raw" | drop_marked | sed '/^$/d')"
@@ -426,7 +432,7 @@ jobs:
               word = toupper(substr(line, RSTART, RLENGTH))
               line = substr(line, RSTART + RLENGTH)
               if (violates(word)) {
-                print fname ":" FNR ":" $0
+                print fname "\r" FNR ":" $0
                 break
               }
             }
