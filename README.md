@@ -821,7 +821,7 @@ TS/JS のソースの検出は `tests/fallow.sh` で検証し、`fallow-test.yml
 
 | 入力             | 既定   | 用途                                                                                    |
 | ---------------- | ------ | --------------------------------------------------------------------------------------- |
-| `version`        | `""`   | fallow CLI のバージョン。空なら本ワークフロー側の既定値（`FALLOW_DEFAULT_VERSION`、SSoT）を使う |
+| `version`        | `""`   | fallow CLI のバージョン。空なら本ワークフロー側の既定値（`FALLOW_DEFAULT_VERSION`、SSoT）を使う。指定するなら 3.59.0 以降（`--fail-on-findings` が必要なため） |
 | `fail_on_issues` | `true` | `false` にすると指摘があっても job は成功する（段階導入用）                             |
 
 `version` 入力そのものの既定値は空文字で、実際に使われるバージョンは `.github/workflows/fallow.yml` の job の `env` にある `FALLOW_DEFAULT_VERSION` が持つ。**バージョンのリテラルをこの表に書かない**のは、Renovate が更新するのはワークフロー側だけで、README が古い値を指し続けるのを避けるため。現在の値は [`fallow.yml` の `FALLOW_DEFAULT_VERSION`](.github/workflows/fallow.yml) を参照すること。
@@ -892,6 +892,8 @@ CLI は npm 経由で取得されるため SHA ピン留めができず、バー
 | 0      | 指摘なし / verdict pass | 成功                                    |
 | 1      | 指摘あり / verdict fail | `fail_on_issues` に従う（既定は失敗）   |
 | 2 以上 | fallow 自体の失敗       | **`fail_on_issues` と無関係に常に失敗** |
+
+`audit` には `--fail-on-findings` を付け、**重大度が `warn` の指摘も失敗として扱う**。fallow 4 は複雑度・重複・未解決 import などの既定の重大度が `warn` で、フラグなしでは `warn` だけの指摘が終了コード 0 になり、ゲートを素通りするためである。呼び出し元の設定で `warn` と明示したルールも失敗になる。止めたくないルールは、呼び出し元の fallow の設定（`.fallowrc.json` など）の `rules` で `off` にする。
 
 fallow が定義している終了コードは 0〜8 と 10〜13（4〜6 は runtime coverage サイドカー、7 はネットワーク障害、10〜13 はアップロード系）だが、本ワークフローは `case` の `*)` で 2 以上を一括して落とすため、個別に列挙しない（[fallow README「Output and exit codes」](https://github.com/fallow-rs/fallow#output-and-exit-codes)）。
 

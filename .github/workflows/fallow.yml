@@ -41,7 +41,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: "使用する fallow CLI のバージョン。空なら本ワークフローの既定値を使う。"
+        description: "使用する fallow CLI のバージョン。空なら本ワークフローの既定値を使う。--fail-on-findings を受け付ける 3.59.0 以降を指定する。"
         type: string
         required: false
         default: ""
@@ -224,7 +224,11 @@ jobs:
           # 開発者はジョブログを遡らないと指摘内容に辿り着けない。fail_on_issues: false
           # (段階導入用) ではジョブが緑のまま結果がログの奥に埋まり、「報告のみ」が
           # 誰にも報告されない状態になる。
-          args=(audit --changed-since "${BASE_SHA}" --format json --output-file "${RESULTS_JSON}")
+          #
+          # --fail-on-findings: fallow 4 は複雑度・重複・未解決 import などの既定の重大度が
+          # warn で、warn だけの指摘では exit 0 になる。付けないと、これらを新たに持ち込む
+          # PR が緑のまま通り、品質ゲートとして働かない。
+          args=(audit --changed-since "${BASE_SHA}" --fail-on-findings --format json --output-file "${RESULTS_JSON}")
 
           # 取得の可否を audit 本体とは別に確かめる。npx はパッケージ解決に失敗した
           # ときも exit 1 を返すため、そのまま audit を走らせると「fallow が指摘を
