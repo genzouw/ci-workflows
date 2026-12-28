@@ -27,6 +27,7 @@ failed=0
 
 # check_file <名前> <期待する終了コード> <ファイルのパス> <ファイルの全文> [出力に含むべき文字列]
 # パスに injected を含むときは、それが出力に現れないことも確かめる。
+# DIR_LINK にパスを渡すと、ファイルを置いたうえで、DIR_TARGET へのディレクトリのリンクを作る。
 check_file() {
   local name="$1" expected="$2" path="$3" content="$4" needle="${5:-}"
   local dir="${TMP}/case${total}" status=0 output
@@ -38,6 +39,9 @@ check_file() {
     ln -s "${dir}/target.txt" "${dir}/${path}"
   else
     printf '%s\n' "${content}" >"${dir}/${path}"
+  fi
+  if [ -n "${DIR_LINK:-}" ]; then
+    ln -s "${dir}/${DIR_TARGET}" "${dir}/${DIR_LINK}"
   fi
   output="$(cd "${dir}" && bash "${TMP}/step.sh" 2>&1)" || status=$?
   if [ "${status}" -ne "${expected}" ] || [[ "${output}" != *"${needle}"* || "${output}" == *injected* ]]; then
@@ -102,6 +106,16 @@ for newline in $'\n' $'\r'; do
     "${COMPOSITE}" 'タブか改行を含むファイル名'
   LINK=1 check_file "改行 (${newline@Q}) を含むシンボリックリンク" 1 ".github/workflows/a${newline}::warning::injected.yml" \
     "${PINNED}" 'タブか改行を含むファイル名'
+  # pinact はディレクトリへのリンクをたどり、リンク名とリンク先の下の名前を含むパスを出力する。
+  DIR_LINK=".github/actions/y${newline}::warning::injected" DIR_TARGET=.github/actions/setup \
+    check_file "改行 (${newline@Q}) を含むディレクトリへのリンク" 1 .github/actions/setup/action.yml \
+    "${COMPOSITE}" 'タブか改行を含むファイル名'
+  DIR_LINK=l DIR_TARGET=p/q/r/s \
+    check_file "リンク経由で読める、深い階層の改行 (${newline@Q}) を含むディレクトリ" 1 \
+    "p/q/r/s/x${newline}::warning::injected/action.yml" "${COMPOSITE}" 'タブか改行を含むファイル名'
+  # pinact の設定の files で足せる場所。
+  check_file "走査対象の外の、改行 (${newline@Q}) を含むファイル名" 1 \
+    "templates/a${newline}::warning::injected.yml" "${PINNED}" 'タブか改行を含むファイル名'
 done
 LINK=1 check_file '改行の無いシンボリックリンク' 0 .github/workflows/link.yml "${PINNED}" 'スキップします'
 

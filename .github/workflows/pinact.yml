@@ -81,6 +81,9 @@ jobs:
           # 上で走査した 2 つのディレクトリは重複するため除く。
           find -H . -maxdepth 4 \( -name action.yml -o -name action.yaml \) \
             -not -path './.github/workflows/*' -not -path './.github/actions/*' -print0 >> "$list"
+          # pinact はディレクトリへのリンクをたどり、設定ファイルの files で場所を足すこともできる。
+          # 出力するパスに改行が混じらないよう、改行を含む名前は場所と種類を問わず拾う。
+          find . -path ./.git -prune -o \( -name $'*\n*' -o -name $'*\r*' \) -print0 >> "$list"
           mapfile -d '' paths < "$list"
 
           # パスのタブと LF は下の「パス<TAB>行<TAB>値」の区切りを壊し、ファイル名の後半が
