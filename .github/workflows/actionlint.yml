@@ -33,6 +33,30 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reject newlines in file names
+        # 改行 (CR を含む) のあるパスをそのまま出力すると、行頭にワークフローコマンドを差し込める。
+        # 後続の独自検査だけでなく actionlint 本体もパスを出力するため、どちらよりも前に置く。
+        run: |
+          set -euo pipefail
+          targets=(.github/workflows)
+          if [ -d .github/actions ]; then
+            targets+=(.github/actions)
+          fi
+          # 一時ファイルを経由する理由・-H を付ける理由は、SHA ピン留めのステップと同じ。
+          # actionlint 本体はシンボリックリンクのワークフローも読むため、-type f で絞らない。
+          list="$(mktemp)"
+          find -H "${targets[@]}" \( -name '*.yml' -o -name '*.yaml' \) -print0 > "$list"
+          mapfile -d '' paths < "$list"
+          for path in "${paths[@]}"; do
+            case "${path}" in
+              *$'\n'* | *$'\r'*)
+                echo "::error::改行を含むファイル名は検査できません。ファイル名を変えてください。"
+                exit 1
+                ;;
+            esac
+          done
+          echo "✅ 改行を含むファイル名はありません。"
+
       - name: Download actionlint
         id: actionlint
         env:
