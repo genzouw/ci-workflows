@@ -298,6 +298,40 @@ init_repo "$nonascii"
 # 実行する人の git 設定によらず、-z が無いと引用符付きになる既定の状態で検証する。
 git -C "$nonascii" config core.quotePath true
 
+# パスに : があるリポジトリ。除外の判定は行の内容だけを見て、パスを見ない。
+#   free-policy: allow.yml: パスにマーカーと同じ文字列がある。マーカーの無い 4・6・8 行目は
+#   検出し、マーカーのある 5 行目は除外する
+#   x: gemini_api_key.yml: パスにプロバイダ名付きの鍵名がある。マーカーのある 4 行目は除外し、
+#   5 行目は除外できる違反として扱う (enforce: false で失敗しない)
+# 行番号は下の期待値と対応しているので、行を足すときは末尾に足す。
+colon="$tmp/colon"
+put "$colon" '.github/workflows/free-policy: allow.yml' <<'EOF'
+jobs:
+  build:
+    env:
+      HOST: ${{ secrets.DEPLOY_HOST }}
+      MARKED: ${{ secrets.UNLISTED }} # free-policy: allow テスト用の例外
+      VENDOR_API_TOKEN: dummy
+  deploy:
+    secrets: inherit
+EOF
+put "$colon" '.github/workflows/x: gemini_api_key.yml' <<'EOF'
+jobs:
+  build:
+    env:
+      MARKED: ${{ secrets.UNLISTED }} # free-policy: allow テスト用の例外
+      HOST: ${{ secrets.DEPLOY_HOST }}
+EOF
+init_repo "$colon"
+
+# パスに「:数字:」があるリポジトリ。検出行の前置き (パス:行番号:) と同じ形がパスに現れる。
+colon_number="$tmp/colon-number"
+put "$colon_number" '.github/workflows/x:1:free-policy: allow.yml' <<'EOF'
+env:
+  HOST: ${{ secrets.DEPLOY_HOST }}
+EOF
+init_repo "$colon_number"
+
 # パスに改行 (LF / CR) があるリポジトリ。パスの後半がワークフローコマンドになる名前にする。
 newline_lf="$tmp/newline-lf"
 put "$newline_lf" $'.github/x\n::warning::injected.yml' <<'EOF'
@@ -340,6 +374,7 @@ run_scan() {
 # 出力から検出行を「種別 パス:行」の形で取り出す。
 # 種別: ref (検出 1 の secrets 参照) / inherit / key (検出 2) / host (検出 3) /
 #       unknown (上記以外の見出し。期待値には現れない)
+# パスの : は、直後が数字でなければパスの一部として読む (直後が数字なら行番号とみなす)。
 # 検出行には不正な UTF-8 バイトを含むものがあるため、バイト列として読む
 # (UTF-8 ロケールの BSD awk は変換に失敗して異常終了する)。
 hits() {
@@ -352,7 +387,7 @@ hits() {
     # 捨てると、検出を足してケースを足し忘れてもテストが通る。
     /^■ / { kind = "unknown"; next }
     /^$/ { kind = ""; next }
-    kind != "" && match($0, /^[^:]+:[0-9]+:/) { print kind " " substr($0, 1, RLENGTH - 1) }
+    kind != "" && match($0, /^[^:]+(:[^0-9:][^:]*)*:[0-9]+:/) { print kind " " substr($0, 1, RLENGTH - 1) }
   ' | LC_ALL=C sort
 }
 
@@ -585,6 +620,21 @@ key .github/workflows/ci.yml:15
   # --- 非 ASCII のパス ---
   run_scan "$nonascii"
   expect_hits "非 ASCII のパス: ファイルを開いて違反を検出する" 1 'ref 日本/action.yml:5'
+
+  # --- : を含むパス ---
+  local colon_hits='
+ref .github/workflows/free-policy: allow.yml:4
+ref .github/workflows/x: gemini_api_key.yml:5
+inherit .github/workflows/free-policy: allow.yml:8
+key .github/workflows/free-policy: allow.yml:6
+'
+  run_scan "$colon"
+  expect_hits ": を含むパス: パスの文字列をマーカーや鍵名として読まない" 1 "$colon_hits"
+  run_scan "$colon" ENFORCE=false
+  expect_hits ": を含むパス: パスの鍵名だけでは enforce: false で失敗しない" 0 "$colon_hits"
+  run_scan "$colon_number"
+  expect_output ": を含むパス: パスに :数字: があっても違反を検出する" 1 \
+    '.github/workflows/x:1:free-policy: allow.yml:2:  HOST:'
 
   # --- 改行を含むパス ---
   local newline_repo
