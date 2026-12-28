@@ -26,15 +26,25 @@ total=0
 failed=0
 
 # check_file <名前> <期待する終了コード> <ファイルのパス> <ファイルの全文> [出力に含むべき文字列]
+# パスに injected を含むときは、それが出力に現れないことも確かめる。
+# DIR_LINK にパスを渡すと、ファイルを置いたうえで、DIR_TARGET へのディレクトリのリンクを作る。
 check_file() {
   local name="$1" expected="$2" path="$3" content="$4" needle="${5:-}"
   local dir="${TMP}/case${total}" status=0 output
   total=$((total + 1))
   # .github/workflows は呼び出し元に必ずあるため、対象がほかの場所でも作る。
   mkdir -p "${dir}/.github/workflows" "$(dirname "${dir}/${path}")"
-  printf '%s\n' "${content}" >"${dir}/${path}"
+  if [ -n "${LINK:-}" ]; then
+    printf '%s\n' "${content}" >"${dir}/target.txt"
+    ln -s "${dir}/target.txt" "${dir}/${path}"
+  else
+    printf '%s\n' "${content}" >"${dir}/${path}"
+  fi
+  if [ -n "${DIR_LINK:-}" ]; then
+    ln -s "${dir}/${DIR_TARGET}" "${dir}/${DIR_LINK}"
+  fi
   output="$(cd "${dir}" && bash "${TMP}/step.sh" 2>&1)" || status=$?
-  if [ "${status}" -ne "${expected}" ] || [[ "${output}" != *"${needle}"* ]]; then
+  if [ "${status}" -ne "${expected}" ] || [[ "${output}" != *"${needle}"* || "${output}" == *injected* ]]; then
     failed=$((failed + 1))
     printf 'NG: %s (exit %s、期待 %s)\n%s\n' "${name}" "${status}" "${expected}" "${output}"
   fi
@@ -85,10 +95,29 @@ check_file '直下の action.yml' 1 action.yml "${COMPOSITE}" 'action.yml:4:'
 check_file '3 階層下の action.yaml' 1 a/b/c/action.yaml "${COMPOSITE}" 'a/b/c/action.yaml:4:'
 check_file '4 階層下の action.yml' 0 a/b/c/d/action.yml "${COMPOSITE}"
 
-# パスのタブと改行は「パス<TAB>行<TAB>値」の区切りを壊し、ファイル名の後半が sed に渡る
+# パスのタブと LF は「パス<TAB>行<TAB>値」の区切りを壊し、ファイル名の後半が sed に渡る。
+# LF と CR は、パスを出力したときに行頭へワークフローコマンドを差し込める。
 PINNED=$'on: push\njobs:\n  t:\n    uses: o/r/.github/workflows/x.yml@'"${SHA}"
 check_file 'タブを含むファイル名' 1 $'.github/workflows/a\t1e id;#.yml' "${PINNED}" 'タブか改行を含むファイル名'
-check_file '改行を含むファイル名' 1 $'.github/workflows/a\nb.yml' "${PINNED}" 'タブか改行を含むファイル名'
+for newline in $'\n' $'\r'; do
+  check_file "改行 (${newline@Q}) を含むファイル名" 1 ".github/workflows/a${newline}::warning::injected.yml" \
+    "${PINNED}" 'タブか改行を含むファイル名'
+  check_file "改行 (${newline@Q}) を含むディレクトリの action.yml" 1 "a${newline}::warning::injected/action.yml" \
+    "${COMPOSITE}" 'タブか改行を含むファイル名'
+  LINK=1 check_file "改行 (${newline@Q}) を含むシンボリックリンク" 1 ".github/workflows/a${newline}::warning::injected.yml" \
+    "${PINNED}" 'タブか改行を含むファイル名'
+  # pinact はディレクトリへのリンクをたどり、リンク名とリンク先の下の名前を含むパスを出力する。
+  DIR_LINK=".github/actions/y${newline}::warning::injected" DIR_TARGET=.github/actions/setup \
+    check_file "改行 (${newline@Q}) を含むディレクトリへのリンク" 1 .github/actions/setup/action.yml \
+    "${COMPOSITE}" 'タブか改行を含むファイル名'
+  DIR_LINK=l DIR_TARGET=p/q/r/s \
+    check_file "リンク経由で読める、深い階層の改行 (${newline@Q}) を含むディレクトリ" 1 \
+    "p/q/r/s/x${newline}::warning::injected/action.yml" "${COMPOSITE}" 'タブか改行を含むファイル名'
+  # pinact の設定の files で足せる場所。
+  check_file "走査対象の外の、改行 (${newline@Q}) を含むファイル名" 1 \
+    "templates/a${newline}::warning::injected.yml" "${PINNED}" 'タブか改行を含むファイル名'
+done
+LINK=1 check_file '改行の無いシンボリックリンク' 0 .github/workflows/link.yml "${PINNED}" 'スキップします'
 
 # 構文エラーは成功にしない
 check 'YAML の構文エラー' 1 '      - { uses: a/b@v1' 'YAML を解析できませんでした'

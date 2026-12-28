@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# actionlint.yml の独自検査 (`uses:` の SHA ピン留めの強制、pull_request_target の禁止、
-# timeout-minutes の欠落の検出) を
+# actionlint.yml の独自検査 (改行を含むファイル名の拒否、`uses:` の SHA ピン留めの強制、
+# pull_request_target の禁止、timeout-minutes の欠落の検出) を
 # フィクスチャで検証する。
 #
 # ワークフローの `run:` を yq で取り出し、一時ディレクトリに作ったフィクスチャで
@@ -45,6 +45,8 @@ prt_step="$tmp/reject-pull-request-target.sh"
 extract 'Reject pull_request_target' "$prt_step"
 timeout_step="$tmp/check-timeout-minutes.sh"
 extract 'Check timeout-minutes' "$timeout_step"
+newline_step="$tmp/reject-newlines.sh"
+extract 'Reject newlines in file names' "$newline_step"
 
 # 検査は書式だけを見るため、実在しない SHA とダイジェストでよい。
 sha="$(printf '%040d' 0)"
@@ -488,6 +490,56 @@ EOF
 REQUIRE_TIMEOUT_MINUTES=true run_step "$timeout_step"
 expect "timeout-minutes: uses は対象外、ステップ指定と空の値は違反、.yaml も走査" 1 \
   .github/workflows/ci.yaml:5 .github/workflows/ci.yaml:10
+
+# --- Reject newlines in file names ------------------------------------------
+
+# パスの後半がワークフローコマンドになる名前を、ログに出さずに拒否すること。
+# expect_newline_rejected <説明>
+expect_newline_rejected() {
+  run_step "$newline_step"
+  if [ "$status" -eq 1 ] && [[ "$out" == *"改行を含むファイル名"* && "$out" != *injected* ]]; then
+    report ok "$1"
+  else
+    report ng "$1" "終了コード 1 で、理由を出し、ファイル名を出さないことを期待"
+  fi
+}
+
+for newline in $'\n' $'\r'; do
+  for path in \
+    ".github/workflows/x${newline}::warning::injected.yml" \
+    ".github/workflows/x${newline}::warning::injected.yaml" \
+    ".github/actions/x${newline}::warning::injected/action.yml"; do
+    new_fixture
+    put "$path" <<< 'on: push'
+    expect_newline_rejected "改行: ${path@Q} を拒否する"
+  done
+
+  new_fixture
+  put shared.txt <<< 'on: push'
+  ln -s ../../shared.txt "$fixture/.github/workflows/x${newline}::warning::injected.yml"
+  expect_newline_rejected "改行: シンボリックリンクの名前 (${newline@Q}) を拒否する"
+done
+
+new_fixture
+put ".github/workflows/with space.yml" <<< 'on: push'
+put .github/actions/setup/action.yml <<< 'runs: {}'
+run_step "$newline_step"
+expect "改行: 改行の無いファイル名は拒否しない" 0
+
+new_fixture
+rmdir "$fixture/.github/workflows"
+run_step "$newline_step"
+expect_abort "改行: 列挙に失敗したら失敗する"
+
+# パスを出力するステップより後にあると、拒否する前にファイル名がログに出る。
+# 先頭は checkout なので、その直後にあることを確かめる。
+out="$(yq -r '.jobs.actionlint.steps[1] | .name + "|" + ((has("if") or has("continue-on-error")) | tostring)' "$workflow")"
+status=0
+if [ "$out" = 'Reject newlines in file names|false' ]; then
+  report ok "改行: checkout の直後に、無条件で実行する"
+else
+  report ng "改行: checkout の直後に、無条件で実行する" "2 番目のステップであり、if と continue-on-error が無いことを期待"
+fi
 
 # --- yq の異常終了を「違反なし」にしない ------------------------------------
 
