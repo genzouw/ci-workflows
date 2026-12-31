@@ -96,7 +96,8 @@ jobs:
           LYCHEE_VERSION: 0.25.0
         run: |
           set -euo pipefail
-          TARGET="x86_64-unknown-linux-musl"
+          # v0.25.0 のリリースには x86_64 の musl 版が無いため、gnu 版を使う。
+          TARGET="x86_64-unknown-linux-gnu"
           TARBALL="lychee-${TARGET}.tar.gz"
           BASE_URL="https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}"
           # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
