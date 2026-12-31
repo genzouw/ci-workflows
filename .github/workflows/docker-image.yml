@@ -1,0 +1,154 @@
+name: docker-image
+
+# Docker イメージをビルドし、ビルドしたイメージの脆弱性検査 (trivy image) とスモーク
+# (イメージを実際に動かす確認) を行う。
+#
+# 1 ジョブで行うのは、ジョブを分けると、検査したイメージとビルドしたイメージが
+# 別物になりうるため。
+
+on:
+  # 他リポジトリの薄いスタブから uses: で呼び出す (トリガー定義はスタブ側)。
+  # push / pull_request を持たないのは、直接起動すると smoke_script が渡されないため。
+  # 本リポジトリでの自己テストは docker-image-test.yml が行う。
+  workflow_call:
+    inputs:
+      smoke_script:
+        description: "スモークのスクリプトのパス (呼び出し元リポジトリのルートから)。イメージ名を環境変数 IMAGE と第 1 引数で受け取る。"
+        type: string
+        required: true
+      context:
+        description: "ビルドコンテキスト (呼び出し元リポジトリのルートから)。直下の Dockerfile をビルドする。"
+        type: string
+        required: false
+        default: "."
+      # 既定を false にするのは、ベースイメージ由来の指摘が残るリポジトリでも導入できるようにするため。
+      # 指摘は入力の値にかかわらず SARIF として Security タブへ上げる。
+      fail_on_vuln:
+        description: "trivy image の指摘 (CRITICAL/HIGH) があればジョブを失敗させるか。false なら報告のみ。"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  # チェックアウト・リポジトリ参照用
+  contents: read
+  # trivy image の結果を GitHub Security タブへアップロードするために必要
+  security-events: write
+
+jobs:
+  docker-image:
+    name: docker-image (build, scan & smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # SARIF の指摘の場所にはイメージ名が入る。実行ごとに変わる値 (コミット SHA など) を
+      # 名前に入れると、同じ指摘が別のアラートになる。
+      IMAGE: docker-image:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # ビルドキャッシュは使わない。`RUN apk upgrade` などの層を再利用すると、
+      # 修正版のパッケージが入らないおそれがあるため。
+      - name: Build image
+        id: build
+        env:
+          CONTEXT: ${{ inputs.context }}
+        run: docker build --pull --tag "${IMAGE}" -- "${CONTEXT}"
+
+      # trivy.yml の Install Trivy と同じ内容にそろえる。
+      - name: Install Trivy
+        env:
+          # 版は Renovate (.github/renovate.json の customManagers) が更新する。
+          # renovate: datasource=github-releases depName=aquasecurity/trivy
+          TRIVY_VERSION: v0.77.0
+        run: |
+          ARCH=Linux-64bit
+          BASE_URL="https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}"
+          TARBALL="trivy_${TRIVY_VERSION#v}_${ARCH}.tar.gz"
+          # GitHub Releases の一時的な 5xx や接続断で job が落ちないように再試行する。
+          curl_opts=(
+            --fail --silent --show-error --location
+            --proto '=https' --tlsv1.2
+            --retry 3 --retry-all-errors --retry-delay 2
+            --connect-timeout 10 --max-time 120
+          )
+          curl "${curl_opts[@]}" -o "${TARBALL}" "${BASE_URL}/${TARBALL}"
+          curl "${curl_opts[@]}" -o trivy_checksums.txt "${BASE_URL}/trivy_${TRIVY_VERSION#v}_checksums.txt"
+          grep "${TARBALL}" trivy_checksums.txt | sha256sum -c -
+          tar -xzf "${TARBALL}" trivy
+          sudo install -m 0755 trivy /usr/local/bin/trivy
+
+      # スキャン結果を JSON に 1 度だけ出し、trivy convert で SARIF (Security タブ用) と
+      # table (ログと成否判定用) に変換する。
+      # --image-src docker は、レジストリにある同名のイメージを検査しないようにするため。
+      # --exit-code 0 と convert の --severity は、呼び出し元の trivy.yaml の値で
+      # 上書きされないように付ける (trivy.yml と同じ)。
+      - name: Run Trivy (image)
+        id: scan
+        run: |
+          set -eu
+          trivy image \
+            --image-src docker \
+            --format json \
+            --output "${RUNNER_TEMP}/trivy-image.json" \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --scanners vuln \
+            --exit-code 0 \
+            "${IMAGE}"
+          trivy convert --severity CRITICAL,HIGH --format sarif --exit-code 0 --output "${RUNNER_TEMP}/trivy-image.sarif" "${RUNNER_TEMP}/trivy-image.json"
+
+      # 指摘が 0 件でも上げる。0 件の SARIF を上げると、修正済みのアラートが閉じる。
+      - name: Upload SARIF to GitHub Security
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy-image.sarif
+          category: trivy-image
+
+      # Trivy の取得・検査・アップロードが失敗しても実行し、動作確認の結果を残す。
+      # 呼び出し元のスクリプトを実行するため、トークンは渡さない。
+      - name: Run smoke test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          SMOKE_SCRIPT: ${{ inputs.smoke_script }}
+        run: |
+          set -eu
+          if [ ! -f "${SMOKE_SCRIPT}" ]; then
+            echo "::error::smoke_script に指定したファイルがありません: ${SMOKE_SCRIPT}"
+            exit 1
+          fi
+          bash -euo pipefail -- "${SMOKE_SCRIPT}" "${IMAGE}"
+
+      # スモークが失敗しても実行し、指摘の有無を残す。
+      - name: Check vulnerability findings
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+        env:
+          FAIL_ON_VULN: ${{ inputs.fail_on_vuln }}
+        run: |
+          set -eu
+          # 指摘ありの終了コードを 10 にして、trivy 自体の失敗 (終了コード 1) と区別する。
+          rc=0
+          trivy convert --severity CRITICAL,HIGH --format table --exit-code 10 "${RUNNER_TEMP}/trivy-image.json" || rc=$?
+          case "${rc}" in
+            0)
+              echo "指摘 (CRITICAL/HIGH) はありません。"
+              exit 0
+              ;;
+            10) ;;
+            *) exit "${rc}" ;;
+          esac
+          # 失敗させない場合も、ログを開かなくても指摘に気づけるようにする。
+          if [ "${FAIL_ON_VULN}" = "true" ]; then
+            result="fail_on_vuln: true のため、このジョブは失敗します。"
+          else
+            result="fail_on_vuln が false のため、指摘ではこのジョブを失敗させません。指摘を片付けたら fail_on_vuln: true で赤検知に切り替えられます。"
+          fi
+          echo "::warning title=trivy image::Trivy がイメージの脆弱性 (CRITICAL/HIGH) を検出しました。Security タブか Check vulnerability findings のログを確認してください。"
+          {
+            echo "### :warning: Trivy がイメージの脆弱性 (CRITICAL/HIGH) を検出しました"
+            echo
+            echo "${result}指摘は Security タブ (category: trivy-image) と \`Check vulnerability findings\` のログにあります。"
+          } >> "${GITHUB_STEP_SUMMARY}"
+          [ "${FAIL_ON_VULN}" != "true" ]

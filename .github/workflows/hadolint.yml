@@ -76,8 +76,8 @@ jobs:
           fi
           echo "${expected_sha}  hadolint" | sha256sum -c -
           chmod +x hadolint
-          # 起動できることまでここで確かめる。本リポジトリには Dockerfile が無く、
-          # Run hadolint は何もせず終わるため、ここで実行しないと起動できない版でも CI が通る。
+          # 起動できることまでここで確かめる。Run hadolint は fail が true でない限り失敗しても
+          # 成功扱いになるため、ここで実行しないと起動できない版でも CI が通る。
           ./hadolint --version
 
       # 列挙は Run hadolint と分け、continue-on-error を付けない。列挙の失敗まで

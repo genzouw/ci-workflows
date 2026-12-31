@@ -1,0 +1,48 @@
+# 配置条件: ルートの Dockerfile からビルドしたイメージを配布するリポジトリ。スモークのスクリプトも置く。
+#
+# 配置先: .github/workflows/docker-image.yml
+# <full-commit-SHA> と vX.Y.Z は ci-workflows の最新リリースの値に置き換える。
+# smoke_script は、リポジトリに置いたスクリプトのパスに合わせる。
+#
+# paths フィルタは付けない。付けると、失敗した後の push で再実行されないことがある。
+name: docker-image
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: '17 21 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  docker-image:
+    # ジョブが 2 つあるため、書き込みの権限は使うジョブにだけ付ける。
+    permissions:
+      contents: read
+      security-events: write
+    uses: genzouw/ci-workflows/.github/workflows/docker-image.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      smoke_script: tests/smoke.sh
+
+  # 必須チェックにするのはこのジョブ。check 名を docker-build に保つため、ジョブ名を変えない。
+  # if: always() と結果の判定は両方とも要る。必須チェックは skipped を成功として扱うため、
+  # 片方が欠けると docker-image が失敗してもマージが止まらない。
+  docker-build:
+    needs: [docker-image]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULT: ${{ needs.docker-image.result }}
+        run: test "$RESULT" = success

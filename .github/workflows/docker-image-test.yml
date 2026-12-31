@@ -1,0 +1,49 @@
+name: docker-image-test
+
+# docker-image.yml を tests/docker-image/ のイメージで実行し、ビルド・trivy image・スモークが
+# 通ることを確かめる (本リポジトリ専用)。
+#
+# docker-image.yml は workflow_call しか持たず、本リポジトリの push / pull_request では
+# 起動しないため、このワークフローから呼び出す。
+#
+# workflow_call は持たない。テスト用のイメージとスクリプトは本リポジトリにしか無いため。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/docker-image.yml"
+      - ".github/workflows/docker-image-test.yml"
+      - "tests/docker-image/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/docker-image.yml"
+      - ".github/workflows/docker-image-test.yml"
+      - "tests/docker-image/**"
+  # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
+  # docker の挙動が変わると、ビルドやスキャンが失敗しうるため。
+  schedule:
+    # 毎週月曜 08:17 JST。毎時 0 分は GitHub 側の負荷で遅延・スキップされやすいため、分をずらしている。
+    - cron: "17 23 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # docker-image.yml が trivy image の結果をアップロードするために必要
+  security-events: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docker-image-test:
+    # このワークフローと同じコミットの docker-image.yml を呼び出す。
+    # zizmor が勧める `$/` は、actionlint が reusable workflow の参照として受け付けない。
+    uses: ./.github/workflows/docker-image.yml # zizmor: ignore[self-repository]
+    with:
+      context: tests/docker-image
+      smoke_script: tests/docker-image/smoke.sh
+      # テスト用のイメージに指摘が出たら、アラートを溜めずに Dockerfile を直す。
+      fail_on_vuln: true
