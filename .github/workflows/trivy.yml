@@ -40,6 +40,7 @@ jobs:
         with:
           persist-credentials: false
 
+      # docker-image.yml に同じ手順がある。変更するときは両方をそろえる。
       - name: Install Trivy
         env:
           # 版は Renovate (.github/renovate.json の customManagers) が更新する。

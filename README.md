@@ -12,6 +12,7 @@ genzouw 配下の公開リポジトリで共通利用する reusable CI workflow
 | `actionlint.yml`                | ワークフロー lint + SHAピン留め強制 + pull_request_target 禁止 + timeout-minutes 検査 | `actionlint`                                             | `.github/workflows/**`, `.github/actions/**`                                                                                                                |
 | `markdownlint.yml`              | Markdown lint（設定は呼び出し元の `.markdownlint-cli2.jsonc`）                    | `markdownlint-cli2`                                      | `**/*.md`                                                                                                                                                   |
 | `hadolint.yml`                  | Dockerfile lint（Dockerfile が無ければスキップ）                                  | `Hadolint (Dockerfile lint)`                             | `**/Dockerfile*`, `**/*.Dockerfile`                                                                                                                         |
+| `docker-image.yml`              | イメージのビルド + `trivy image` + スモーク（動作確認）                           | `docker-image (build, scan & smoke test)`                | なし（常時実行）                                                                                                                                            |
 | `shellcheck.yml`                | シェルスクリプト lint + composite action の `run:` lint（対象が無ければスキップ） | `ShellCheck (shell script lint)`                         | `**/*.sh`, `**/*.bash`, `.github/actions/**`, `**/action.yml`, `**/action.yaml`, 拡張子の無いスクリプトの置き場所（後述）                                   |
 | `free-policy.yml`               | 完全無料ポリシー違反の検出（secrets ホワイトリスト等）                            | `Free-only policy check`                                 | なし（常時実行）                                                                                                                                            |
 | `dependency-review.yml`         | PR で追加・更新される依存の脆弱性とライセンスを判定（PR 限定）                    | `dependency-review (new dependencies)`                   | なし（`pull_request` のみ）                                                                                                                                 |
@@ -172,6 +173,7 @@ jobs:
 | `typos.yml`                     | すべてのリポジトリ                                                                                                                    |
 | `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                                     |
 | `hadolint.yml`                  | Dockerfile がある                                                                                                                     |
+| `docker-image.yml`              | ルートの Dockerfile からビルドしたイメージを配布し、ビルドと同じワークフローでは公開していない（スモークのスクリプトも置く）          |
 | `shellcheck.yml`                | `*.sh` / `*.bash`、`sh` / `bash` / `dash` / `ksh` のシバンを持つ拡張子の無いスクリプト、`action.yml` / `action.yaml` のいずれかがある |
 | `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                                       |
 | `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                         |
@@ -529,6 +531,118 @@ jobs:
     uses: genzouw/ci-workflows/.github/workflows/trivy.yml@<full-commit-SHA> # vX.Y.Z
     with:
       fail_on_misconfig: true
+```
+
+## `docker-image.yml`（イメージのビルド・脆弱性検査・スモーク）
+
+`hadolint.yml` は Dockerfile の書き方を、`trivy.yml` はリポジトリのファイルを検査する。
+どちらもイメージを作らないため、ビルドできない Dockerfile や、ビルドできても動かないイメージを検出できない。
+本ワークフローは、イメージをビルドし、そのイメージの脆弱性検査とスモーク（イメージを実際に動かす確認）を行う。
+
+1 ジョブの中で、次の順に実行する。
+
+1. `docker build --pull` でビルドする。
+   `RUN apk upgrade` などの層を再利用すると、修正版のパッケージが入らないおそれがあるため、ビルドキャッシュは使わない
+2. `trivy image` で CRITICAL と HIGH の脆弱性を検査し、SARIF を Security タブへ上げる（category は `trivy-image`）。
+   修正版の無い脆弱性は対象にしない
+3. 呼び出し元のスモークのスクリプトを実行する
+4. `fail_on_vuln` が `true` で、2 の検査に指摘があれば、ジョブを失敗させる
+
+ビルドが成功していれば、2 が失敗しても 3 を実行し、3 が失敗しても 4 を実行する。
+片方の失敗で、もう片方の結果を失わないためである。
+
+### 入力
+
+| 入力           | 既定         | 用途                                                                                                 |
+| -------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| `smoke_script` | なし（必須） | スモークのスクリプトのパス（呼び出し元リポジトリのルートから）。ファイルが無ければジョブが失敗する   |
+| `context`      | `.`          | ビルドコンテキスト（呼び出し元リポジトリのルートから）。直下の `Dockerfile` をビルドする             |
+| `fail_on_vuln` | `false`      | `true` にすると、`trivy image` の指摘があればジョブが失敗する                                        |
+
+`fail_on_vuln` が `false` のときも、警告のアノテーションとジョブサマリーに指摘があったことを出す。
+Trivy 自体の失敗は、入力にかかわらずジョブを失敗させる。
+PR が新しい指摘を持ち込んでも、code scanning の結果チェックは、`trivy.yml` の指摘と違って通常は失敗しない。
+PR に出るのは、[指摘の行がすべて PR の差分に入るアラートだけ](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning-alerts)である。
+イメージの指摘の場所は、イメージ名（OS のパッケージ）かイメージの中のパス（npm などのパッケージ）になり、通常は差分に入らない。
+指摘で PR のチェックを失敗させるには、`fail_on_vuln: true` を指定する。
+
+### 使い方
+
+ビルドしたイメージを同じワークフローで公開しているリポジトリには置かない。
+`docker-image.yml` はイメージの artifact もダイジェストも出力しないため、既存のビルドのジョブをこれで置き換えると、公開のジョブへイメージを渡せなくなる。
+
+呼び出し元スタブは [`templates/stubs/docker-image.yml`](templates/stubs/docker-image.yml) を写し、`smoke_script` をリポジトリに置いたスクリプトのパスに合わせる。
+指摘を片付けたリポジトリは、`fail_on_vuln: true` を指定して赤検知に切り替える。
+
+```yaml
+jobs:
+  docker-image:
+    permissions:
+      contents: read
+      security-events: write
+    uses: genzouw/ci-workflows/.github/workflows/docker-image.yml@<full-commit-SHA> # vX.Y.Z
+    with:
+      smoke_script: tests/smoke.sh
+      fail_on_vuln: true
+```
+
+ジョブの `permissions` は消さない。
+雛形のワークフロー全体の権限は `contents: read` だけなので、消すと `security-events: write` が足りず、ワークフローが起動しない。
+
+雛形には、`docker-image` の結果を受ける集約ジョブ `docker-build` がある。
+必須チェックには `docker-build` を指定し、ジョブ名を変えない。
+集約ジョブの `if: ${{ always() }}` と結果の判定は、両方とも残す。
+必須チェックは skipped を成功として扱うため、片方が欠けると、ビルドが失敗しても PR をマージできてしまう。
+
+既存のワークフローにジョブ `docker-build` があれば、雛形を置く PR で削除し、そのジョブで行っていた確認をスモークのスクリプトへ移す。
+残すと、2 つのワークフローが同じ名前の check を報告する。
+`docker-build` が必須チェックの場合は、[判定があいまいになり、PR をマージできなくなることがある](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。
+
+スタブに `paths` は付けない。
+付けると、失敗した後の push で再実行されないことがある。
+また、`trivy-image` の解析を上げない PR では、code scanning の `Trivy` の結果チェックが、`trivy.yml` の指摘も含めて判定できなくなる。
+
+### スモークの書き方
+
+スクリプトは、呼び出し元リポジトリのルートで `bash -euo pipefail <smoke_script> <イメージ名>` として実行される。
+イメージ名は環境変数 `IMAGE` でも受け取れる。
+トークンは渡さない。
+
+- 終了コードだけでなく、出力を期待値と比べる。
+  失敗しても終了コードが 0 になるイメージがあるためである
+- `docker run` に `--network none` を付ける。
+  外部のサービスの状態で結果が変わらないようにするためである
+- 呼び出し元の README の使用例を実行する。
+  使用例と違うことを実行する場合は、理由をスクリプトのコメントに書く
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+IMAGE="${1:?}"
+
+expected='{"x":1,"y":"c"}'
+actual="$(echo '{ "x":1, "y":"c" }' | docker run -i --rm --network none "$IMAGE" -c .)"
+if [ "$actual" != "$expected" ]; then
+  echo "出力が期待値と違います (期待値: $expected / 実際: $actual)" >&2
+  exit 1
+fi
+```
+
+### 自己テスト
+
+本リポジトリ専用の `docker-image-test.yml` が、`tests/docker-image/` のイメージで `docker-image.yml` を呼び出す。
+PR では常に実行し、main への push では `docker-image.yml` か自己テストを変更したときに実行する。
+このほかに、週 1 回（毎週月曜）の定期実行がある。
+PR を `paths` で絞らないのは、`trivy-image` の解析を上げない PR で、code scanning の `Trivy` の結果チェックが判定できなくなるためである。
+
+この呼び出しで通るのは、指摘が無くスモークが成功する経路だけである。
+スモークの失敗、スクリプトが無い場合、指摘がある場合、Trivy 自体が失敗した場合の判定は、`tests/docker-image.sh` で検証し、同じワークフローの別のジョブが実行する。
+`docker-image.yml` の `run:` を `yq` で取り出し、終了コードだけをまねる `trivy` のスタブと組み合わせて実行する。
+ステップを実行する条件（`if:`）は、このテストでは確かめられない。
+変更したときは、前のステップを失敗させて、後のステップが実行されることを別に確かめる。
+
+```bash
+bash tests/docker-image.sh
 ```
 
 ## `typos.yml`（スペルミス検出）

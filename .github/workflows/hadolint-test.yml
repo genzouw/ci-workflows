@@ -2,8 +2,8 @@ name: hadolint-test
 
 # hadolint.yml が検査の対象にする Dockerfile の列挙を、フィクスチャで検証する (本リポジトリ専用)。
 #
-# hadolint.yml のセルフテストは、本リポジトリに Dockerfile が無いためスキップの分岐しか通らない。
-# 失敗の経路は一度も通らないため、tests/hadolint.sh で検証する。
+# hadolint.yml のセルフテストは、本リポジトリの Dockerfile を検査するだけで、対象が無いときの
+# スキップと、列挙の失敗や改行を含むパスの拒否を通らないため、tests/hadolint.sh で検証する。
 #
 # workflow_call は持たない。テストスクリプトは本リポジトリにしか無いため。
 
