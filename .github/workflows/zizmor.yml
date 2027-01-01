@@ -31,7 +31,7 @@ jobs:
       # 全呼び出し元の CI に入る (.github/renovate.json の minimumReleaseAge が効かない)。
       # 版は Renovate (.github/renovate.json の customManagers) が更新する。
       # renovate: datasource=pypi depName=zizmor
-      ZIZMOR_VERSION: 1.33.1
+      ZIZMOR_VERSION: 1.34.0
       # setup-uv は version を渡さないと実行時の最新を入れる。
       # renovate: datasource=github-releases depName=astral-sh/uv
       UV_VERSION: 0.14.0
