@@ -15,12 +15,12 @@ on:
       - ".github/workflows/docker-image.yml"
       - ".github/workflows/docker-image-test.yml"
       - "tests/docker-image/**"
+  # paths で絞らない。code scanning は、main にある category の解析が PR に無いと比較をやめ、
+  # 結果チェックを neutral にする。Trivy の結果チェックには trivy.yml の指摘も含まれるため、
+  # trivy-image の解析を上げない PR では、trivy.yml の指摘も判定できなくなる。
+  # https://github.com/github/codeql-action/issues/4330
   pull_request:
     branches: [main]
-    paths:
-      - ".github/workflows/docker-image.yml"
-      - ".github/workflows/docker-image-test.yml"
-      - "tests/docker-image/**"
   # 週 1 回の定期実行。対象ファイルを変更しなくても、ランナーのイメージ更新で同梱の
   # docker の挙動が変わると、ビルドやスキャンが失敗しうるため。
   schedule:

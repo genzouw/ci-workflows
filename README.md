@@ -614,7 +614,9 @@ fi
 ### 自己テスト
 
 本リポジトリ専用の `docker-image-test.yml` が、`tests/docker-image/` のイメージで `docker-image.yml` を呼び出す。
-`docker-image.yml` か自己テストを変更したときと、週 1 回（毎週月曜）に実行する。
+PR では常に実行し、main への push では `docker-image.yml` か自己テストを変更したときに実行する。
+このほかに、週 1 回（毎週月曜）の定期実行がある。
+PR を `paths` で絞らないのは、`trivy-image` の解析を上げない PR で、code scanning の `Trivy` の結果チェックが判定できなくなるためである。
 通るのは成功の経路だけである。
 スモークの失敗、スクリプトが無い場合、指摘がある場合の処理を変更したときは、失敗することを別に確かめる。
 
