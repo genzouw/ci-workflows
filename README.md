@@ -584,6 +584,7 @@ jobs:
 
 スタブに `paths` は付けない。
 付けると、失敗した後の push で再実行されないことがある。
+また、`trivy-image` の解析を上げない PR では、code scanning の `Trivy` の結果チェックが、`trivy.yml` の指摘も含めて判定できなくなる。
 
 ### スモークの書き方
 
