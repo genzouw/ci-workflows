@@ -561,7 +561,10 @@ jobs:
 
 `fail_on_vuln` が `false` のときも、警告のアノテーションとジョブサマリーに指摘があったことを出す。
 Trivy 自体の失敗は、入力にかかわらずジョブを失敗させる。
-PR が新しい指摘を持ち込んだときの code scanning の結果チェックの扱いは、[`trivy.yml`](#trivyyml脆弱性設定ミスシークレットの-fs-スキャン) と同じである。
+PR が新しい指摘を持ち込んでも、code scanning の結果チェックは、`trivy.yml` の指摘と違って通常は失敗しない。
+PR に出るのは、[指摘の行がすべて PR の差分に入るアラートだけ](https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning-alerts)である。
+イメージの指摘の場所は、イメージ名（OS のパッケージ）かイメージの中のパス（npm などのパッケージ）になり、通常は差分に入らない。
+指摘で PR のチェックを失敗させるには、`fail_on_vuln: true` を指定する。
 
 ### 使い方
 
