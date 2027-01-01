@@ -173,7 +173,7 @@ jobs:
 | `typos.yml`                     | すべてのリポジトリ                                                                                                                    |
 | `markdownlint.yml`              | Markdown ファイルがある（設定ファイル `.markdownlint-cli2.jsonc` もルートに置く）                                                     |
 | `hadolint.yml`                  | Dockerfile がある                                                                                                                     |
-| `docker-image.yml`              | ルートの Dockerfile からビルドしたイメージを配布する（スモークのスクリプトも置く）                                                    |
+| `docker-image.yml`              | ルートの Dockerfile からビルドしたイメージを配布し、ビルドと同じワークフローでは公開していない（スモークのスクリプトも置く）          |
 | `shellcheck.yml`                | `*.sh` / `*.bash`、`sh` / `bash` / `dash` / `ksh` のシバンを持つ拡張子の無いスクリプト、`action.yml` / `action.yaml` のいずれかがある |
 | `lychee.yml`                    | Markdown か HTML にリンクがある                                                                                                       |
 | `renovate-config-validator.yml` | Renovate の設定ファイルがある                                                                                                         |
@@ -568,6 +568,9 @@ PR に出るのは、[指摘の行がすべて PR の差分に入るアラート
 
 ### 使い方
 
+ビルドしたイメージを同じワークフローで公開しているリポジトリには置かない。
+`docker-image.yml` はイメージの artifact もダイジェストも出力しないため、既存のビルドのジョブをこれで置き換えると、公開のジョブへイメージを渡せなくなる。
+
 呼び出し元スタブは [`templates/stubs/docker-image.yml`](templates/stubs/docker-image.yml) を写し、`smoke_script` をリポジトリに置いたスクリプトのパスに合わせる。
 指摘を片付けたリポジトリは、`fail_on_vuln: true` を指定して赤検知に切り替える。
 
@@ -590,6 +593,10 @@ jobs:
 必須チェックには `docker-build` を指定し、ジョブ名を変えない。
 集約ジョブの `if: ${{ always() }}` と結果の判定は、両方とも残す。
 必須チェックは skipped を成功として扱うため、片方が欠けると、ビルドが失敗しても PR をマージできてしまう。
+
+既存のワークフローにジョブ `docker-build` があれば、雛形を置く PR で削除し、そのジョブで行っていた確認をスモークのスクリプトへ移す。
+残すと、2 つのワークフローが同じ名前の check を報告する。
+`docker-build` が必須チェックの場合は、[判定があいまいになり、PR をマージできなくなることがある](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)。
 
 スタブに `paths` は付けない。
 付けると、失敗した後の push で再実行されないことがある。
