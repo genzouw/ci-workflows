@@ -571,11 +571,17 @@ PR が新しい指摘を持ち込んだときの code scanning の結果チェ�
 ```yaml
 jobs:
   docker-image:
+    permissions:
+      contents: read
+      security-events: write
     uses: genzouw/ci-workflows/.github/workflows/docker-image.yml@<full-commit-SHA> # vX.Y.Z
     with:
       smoke_script: tests/smoke.sh
       fail_on_vuln: true
 ```
+
+ジョブの `permissions` は消さない。
+雛形のワークフロー全体の権限は `contents: read` だけなので、消すと `security-events: write` が足りず、ワークフローが起動しない。
 
 雛形には、`docker-image` の結果を受ける集約ジョブ `docker-build` がある。
 必須チェックには `docker-build` を指定し、ジョブ名を変えない。
